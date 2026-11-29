@@ -8,13 +8,19 @@
 <style>
 :root{color-scheme:dark;--bg:#10181e;--text:#f4eee1;--muted:#abb8b9;--line:#34434a;--mint:#bdebd8;--panel:#142128e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:2px solid #e9bd89;outline-offset:4px}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}
-.shell{max-width:1920px;min-height:100svh;margin:auto;display:grid;grid-template-rows:auto minmax(560px,1fr) auto;padding:0 26px}.top,.controls{display:flex;align-items:center;justify-content:space-between;gap:20px}.top{height:76px}.brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border:1px solid #465a5c;border-radius:12px;display:grid;place-items:center;color:var(--mint)}svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.brand strong{display:block;font-size:17px;font-weight:650;letter-spacing:-.025em}.brand small,.eyebrow,.keygroup,.compass,.telemetry small,.maphead,.status{font-size:12px;letter-spacing:.1em;text-transform:uppercase}.brand small{color:var(--muted);display:block;margin-top:2px}.actions{display:flex;gap:7px;align-items:center}.icon,.mode,.touch button{background:#1a252c;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border-radius:8px;padding:0 12px;font-size:13px}.icon{min-width:40px;padding:0 10px}.icon:hover,.mode:hover,.touch button:hover{background:#263840}.icon[aria-pressed=true],.mode[aria-pressed=true]{color:var(--mint);border-color:#6a9685;background:#233832}.stage{position:relative;overflow:hidden;isolation:isolate;border:1px solid #526168;border-radius:15px;background:linear-gradient(#527b86,#dfa989 45%,#396974 47%,#14343f);min-height:max(560px,calc(100svh - 147px));touch-action:none}.stage:fullscreen{border:0;border-radius:0}.scene{width:100%;height:100%;position:absolute;inset:0;display:block}.vignette{pointer-events:none;position:absolute;inset:0;background:linear-gradient(180deg,#101b2766,transparent 30%,transparent 58%,#0b18268a),radial-gradient(ellipse at 50% 46%,transparent 42%,#0d1c2a48);z-index:1}
+.shell{--side:26px;min-height:100svh;display:grid;grid-template-rows:auto minmax(560px,1fr) auto}.top,.controls{padding-inline:var(--side);display:flex;align-items:center;justify-content:space-between;gap:20px}.top{height:76px}.brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border:1px solid #465a5c;border-radius:12px;display:grid;place-items:center;color:var(--mint)}svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.brand strong{display:block;font-size:17px;font-weight:650;letter-spacing:-.025em}.brand small,.eyebrow,.keygroup,.compass,.telemetry small,.maphead,.status{font-size:12px;letter-spacing:.1em;text-transform:uppercase}.brand small{color:var(--muted);display:block;margin-top:2px}.actions{display:flex;gap:7px;align-items:center}.icon,.mode,.touch button{background:#1a252c;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border-radius:8px;padding:0 12px;font-size:13px}.icon{min-width:40px;padding:0 10px}.icon:hover,.mode:hover,.touch button:hover{background:#263840}.icon[aria-pressed=true],.mode[aria-pressed=true]{color:var(--mint);border-color:#6a9685;background:#233832}.stage{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(#527b86,#dfa989 45%,#396974 47%,#14343f);min-height:max(560px,calc(100svh - 147px));touch-action:none}.scene{width:100%;height:100%;position:absolute;inset:0;display:block}.vignette{pointer-events:none;position:absolute;inset:0;background:linear-gradient(180deg,#101b2759,transparent 30%,transparent 66%,#0b182669);z-index:1}
 .hud{position:absolute;inset:0;z-index:2;pointer-events:none}.hud button,.hud .panel{pointer-events:auto}.telemetry{position:absolute;top:21px;left:24px;display:flex;gap:0;background:#17252ec4;border:1px solid #b9d5d645;border-radius:10px;padding:10px 0;backdrop-filter:blur(10px)}.telemetry>div{min-width:112px;padding:0 15px}.telemetry>div+div{border-left:1px solid #b9d5d63b}.telemetry small{display:block;color:#c7d8da}.telemetry b{font-size:25px;font-weight:620;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.telemetry span{font-size:12px;color:#ccdbd9;margin-left:4px}.compass{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:194px;text-align:center;color:#fff4da;text-shadow:0 1px 5px #203845}.ticks{height:11px;margin:6px 0 3px;background:repeating-linear-gradient(90deg,#fff6d0ac 0px 1px,transparent 1px 16px);mask-image:linear-gradient(90deg,transparent,#000 22% 78%,transparent)}#heading{display:inline-block;background:#17252eba;border:1px solid #c9d6ca40;border-radius:5px;padding:3px 9px;min-width:66px}
 .panel{position:absolute;top:21px;right:23px;width:246px;background:var(--panel);border:1px solid #afc8c94c;border-radius:11px;backdrop-filter:blur(12px);padding:15px}.maphead{display:flex;justify-content:space-between;gap:8px;color:#c3d3d0;font-weight:600}.maphead span{color:var(--mint);font-variant-numeric:tabular-nums}.map{display:block;width:100%;height:113px;margin:11px 0 13px;background:#1b3037;border:1px solid #536b6f;border-radius:6px}.objective{display:flex;align-items:flex-start;gap:10px;min-height:50px}.objective-icon{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border:1px solid #5f8b7d;border-radius:50%;color:var(--mint);font-size:14px}.objective strong{display:block;font-size:14px;line-height:1.25}.objective small{display:block;color:var(--muted);font-size:13px;line-height:1.3;margin-top:4px}.stunts{display:grid;gap:8px;border-top:1px solid #a9c2c431;padding-top:11px;margin-top:6px}.stunt{display:flex;justify-content:space-between;gap:5px;font-size:13px;color:#c8d6d2}.stunt span:last-child{font-variant-numeric:tabular-nums;color:var(--mint)}
-.intro{position:absolute;left:34px;bottom:34px;max-width:480px;filter:drop-shadow(0 2px 15px #10292e5c)}.eyebrow{color:#d2eee1;font-weight:700;display:flex;align-items:center;gap:9px}.eyebrow:before{content:"";width:22px;height:1px;background:var(--mint)}h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(46px,6vw,88px);font-weight:400;line-height:.94;letter-spacing:-.07em;margin:13px 0 14px}.intro p{margin:0 0 19px;font-size:16px;color:#f1eee1;line-height:1.48}.primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:49px;border:1px solid #c9f3df;border-radius:8px;background:var(--mint);color:#14322b;padding:0 19px;font-size:15px;font-weight:700}.primary:hover{background:#e3fff2}.status{position:absolute;bottom:24px;right:23px;background:#182933b8;border:1px solid #9cb7bc4a;border-radius:30px;padding:7px 11px;color:#e0eee5;display:flex;align-items:center;gap:7px}.status:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 9px var(--mint)}.marker{position:absolute;display:flex;align-items:center;gap:5px;transform:translate(-50%,-50%);padding:3px 8px;border-radius:5px;border:1px solid #c6f4db80;background:#10332bbe;color:#e1ffeb;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#142722e8;border:1px solid #83b09e;border-radius:9px;padding:10px 17px;color:var(--mint);text-align:center}.pause{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#0c181e85;backdrop-filter:blur(5px);text-align:center}.pause>div{padding:26px;background:#16252c;border:1px solid #708482;border-radius:14px}.pause h2{margin:0 0 18px;font-size:25px}.pause .mode{margin-left:7px}.controls{min-height:70px;padding:12px 0;color:var(--muted);flex-wrap:wrap}.keybar,.modes,.keygroup{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.keybar{gap:15px}.keygroup{letter-spacing:0;text-transform:none;font-size:13px}.keyseq{display:flex;gap:3px}kbd{font-family:inherit;letter-spacing:0;font-size:12px;text-align:center;line-height:21px;min-width:22px;padding:0 5px;display:inline-block;border:1px solid #415259;border-bottom-width:2px;color:#e3e9e4;background:#1a252b;border-radius:4px}.touch{display:none}
+.intro{position:absolute;left:34px;bottom:34px;max-width:480px;filter:drop-shadow(0 2px 15px #10292e5c)}.eyebrow{color:#d2eee1;font-weight:700;display:flex;align-items:center;gap:9px}.eyebrow:before{content:"";width:22px;height:1px;background:var(--mint)}h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(46px,6vw,88px);font-weight:400;line-height:.94;letter-spacing:-.07em;margin:13px 0 14px}.intro p{margin:0 0 19px;font-size:16px;color:#f1eee1;line-height:1.48}.primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:49px;border:1px solid #c9f3df;border-radius:8px;background:var(--mint);color:#14322b;padding:0 19px;font-size:15px;font-weight:700}.primary:hover{background:#e3fff2}.status{position:absolute;bottom:24px;right:23px;background:#182933b8;border:1px solid #9cb7bc4a;border-radius:30px;padding:7px 11px;color:#e0eee5;display:flex;align-items:center;gap:7px}.status:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 9px var(--mint)}.marker{position:absolute;display:flex;align-items:center;gap:5px;transform:translate(-50%,-50%);padding:3px 8px;border-radius:5px;border:1px solid #c6f4db80;background:#10332bbe;color:#e1ffeb;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#142722e8;border:1px solid #83b09e;border-radius:9px;padding:10px 17px;color:var(--mint);text-align:center}.pause{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#0c181e85;backdrop-filter:blur(5px);text-align:center}.pause>div{padding:26px;background:#16252c;border:1px solid #708482;border-radius:14px}.pause h2{margin:0 0 18px;font-size:25px}.pause .mode{margin-left:7px}.controls{min-height:70px;padding-block:12px;color:var(--muted);flex-wrap:wrap}.keybar,.modes,.keygroup{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.keybar{gap:15px}.keygroup{letter-spacing:0;text-transform:none;font-size:13px}.keyseq{display:flex;gap:3px}kbd{font-family:inherit;letter-spacing:0;font-size:12px;text-align:center;line-height:21px;min-width:22px;padding:0 5px;display:inline-block;border:1px solid #415259;border-bottom-width:2px;color:#e3e9e4;background:#1a252b;border-radius:4px}.touch{display:none}
 @media(max-width:1050px){.keybar{gap:8px 13px}.controls{gap:10px}.panel{width:218px}.telemetry>div{min-width:92px;padding:0 11px}}
-@media(max-width:700px){.shell{padding:0 9px;grid-template-rows:auto minmax(540px,1fr) auto}.top{height:60px;gap:7px}.brand{gap:7px}.brand strong{font-size:15px}.brand small{font-size:10px}.mark{width:32px;height:32px}.actions{gap:4px}.icon{min-width:34px;min-height:34px;padding:0 6px}.icon span{display:none}.stage{border-radius:11px;min-height:max(540px,calc(100svh - 129px))}.telemetry{left:9px;top:10px;padding:6px 0}.telemetry>div{min-width:74px;padding:0 7px}.telemetry small{font-size:10px;letter-spacing:.04em}.telemetry b{font-size:19px}.telemetry span{font-size:10px;margin-left:2px}.compass{display:none}.panel{top:10px;right:9px;width:143px;padding:7px}.maphead{font-size:10px;letter-spacing:.04em}.map{height:68px;margin:6px 0}.objective{gap:5px;min-height:0}.objective-icon{display:none}.objective strong,.objective small,.stunt{font-size:11px}.stunts{padding-top:5px;gap:4px}.intro{left:15px;right:12px;bottom:38px}.intro p{font-size:14px;max-width:285px}.status{bottom:8px;right:9px;font-size:10px;padding:4px 7px}.controls{padding:7px 0;min-height:60px}.keybar{display:none}.toast{bottom:93px;min-width:180px}.touch{position:absolute;z-index:2;bottom:35px;left:9px;right:9px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}.touch div{display:grid;grid-template-columns:repeat(3,37px);gap:3px}.touch button{pointer-events:auto;touch-action:none;min-height:34px;padding:0;background:#162831d9}.touch .spacer{visibility:hidden;pointer-events:none}.touch .throttle{grid-template-columns:35px}.mode{font-size:12px;min-height:34px}.pause .mode{margin:8px 0 0}}
+@media(max-width:700px){.shell{--side:9px;grid-template-rows:auto minmax(540px,1fr) auto}.top{height:60px;gap:7px}.brand{gap:7px}.brand strong{font-size:15px}.brand small{font-size:10px}.mark{width:32px;height:32px}.actions{gap:4px}.icon{min-width:34px;min-height:34px;padding:0 6px}.icon span{display:none}.stage{min-height:max(540px,calc(100svh - 129px))}.telemetry{left:9px;top:10px;padding:6px 0}.telemetry>div{min-width:74px;padding:0 7px}.telemetry small{font-size:10px;letter-spacing:.04em}.telemetry b{font-size:19px}.telemetry span{font-size:10px;margin-left:2px}.compass{display:none}.panel{top:10px;right:9px;width:143px;padding:7px}.maphead{font-size:10px;letter-spacing:.04em}.map{height:68px;margin:6px 0}.objective{gap:5px;min-height:0}.objective-icon{display:none}.objective strong,.objective small,.stunt{font-size:11px}.stunts{padding-top:5px;gap:4px}.intro{left:15px;right:12px;bottom:38px}.intro p{font-size:14px;max-width:285px}.status{bottom:8px;right:9px;font-size:10px;padding:4px 7px}.controls{padding-block:7px;min-height:60px}.keybar{display:none}.toast{bottom:93px;min-width:180px}.touch{position:absolute;z-index:2;bottom:35px;left:9px;right:9px;display:flex;align-items:end;justify-content:space-between;pointer-events:none}.touch div{display:grid;grid-template-columns:repeat(3,37px);gap:3px}.touch button{pointer-events:auto;touch-action:none;min-height:34px;padding:0;background:#162831d9}.touch .spacer{visibility:hidden;pointer-events:none}.touch .throttle{grid-template-columns:35px}.mode{font-size:12px;min-height:34px}.pause .mode{margin:8px 0 0}}
 @media(pointer:coarse) and (min-width:701px){.touch{position:absolute;z-index:2;bottom:45px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}.touch div{display:grid;grid-template-columns:repeat(3,42px);gap:3px}.touch button{pointer-events:auto;touch-action:none}.touch .spacer{visibility:hidden;pointer-events:none}.touch .throttle{grid-template-columns:42px}}
+
+.stage.cursor-flight{cursor:crosshair}.cursor-center{position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);color:#e5fff1b8;filter:drop-shadow(0 1px 2px #16383c)}.cursor-center::before,.cursor-center::after{content:"";position:absolute;inset:0;margin:auto;background:currentColor}.cursor-center::before{width:24px;height:1px}.cursor-center::after{height:24px;width:1px}
+#time{min-width:96px}#time span{min-width:47px;text-align:left}#time svg{flex-shrink:0}#mouse{white-space:nowrap}
+@media(max-width:900px){.keybar .keygroup:last-child{display:none}}
+@media(max-width:700px){#time{min-width:34px}}
+@media (any-pointer:coarse) and (not (any-pointer:fine)){#mouse{display:none}}
 </style>
 </head>
 <body>
@@ -22,6 +28,7 @@
   <header class="top">
     <div class="brand"><div class="mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3l2.5 7 6.5 5v2l-7-2.5v4l2 2h-8l2-2v-4L3 17v-2l6.5-5z"/></svg></div><div><strong>Тихий горизонт</strong><small>Архипелаг Лира</small></div></div>
     <div class="actions">
+      <button class="icon" id="time" type="button" aria-label="Закат. Перейти к следующему времени суток" title="Сменить время суток"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path id="time-icon" d="M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2"/></svg><span id="time-label">Закат</span></button>
       <button class="icon" id="sound" type="button" aria-label="Включить звук" aria-pressed="false" title="Звук"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="sound-wave" d="m17 10 4 4m0-4-4 4"/></svg><span>Звук</span></button>
       <button class="icon" id="view" type="button" aria-label="Переключить камеру" title="Камера (C)"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3"/></svg><span>Камера</span></button>
       <button class="icon" id="pause-button" type="button" aria-label="Пауза" title="Пауза (P)" disabled><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
@@ -31,6 +38,7 @@
   <section class="stage" id="stage" aria-label="Игровой экран">
     <canvas class="scene" id="scene" aria-hidden="true"></canvas><div class="vignette"></div>
     <div class="hud">
+      <span class="cursor-center" id="cursor-center" hidden aria-hidden="true"></span>
       <div class="telemetry"><div><small>Скорость</small><b id="speed">468</b><span>км/ч</span></div><div><small>Высота</small><b id="altitude">420</b><span>м</span></div></div>
       <div class="compass" aria-label="Курс"><div class="ticks"></div><span id="heading">000°</span></div>
       <aside class="panel" aria-label="Задания полёта">
@@ -62,7 +70,7 @@
       <div class="keygroup"><span class="keyseq"><kbd>Shift</kbd><kbd>Ctrl</kbd></span> Тяга</div>
       <div class="keygroup"><kbd>R</kbd> На маршрут</div>
     </div>
-    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="route" type="button" aria-pressed="true">Маршрут</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button></div>
+    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="route" type="button" aria-pressed="true">Маршрут</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
   </footer>
 </main>
 <script>
@@ -105,22 +113,43 @@ const islands = [
   [390,-8170,1140,720,398], [-2460,1640,1230,745,349]
 ];
 const ringRadius=154;
-const sun = norm([-.50,.127,-.95]);
+const dayLength=180;
+const timePresets=[
+  {phase:.045,label:'Рассвет',icon:'M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2'},
+  {phase:.25,label:'День',icon:'M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2 M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z'},
+  {phase:.463,label:'Закат',icon:'M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2'},
+  {phase:.75,label:'Ночь',icon:'M20.7 14.5A8.8 8.8 0 0 1 9.5 3.3 8.9 8.9 0 1 0 20.7 14.5Z M17 3v5m-2.5-2.5h5'}
+];
+function lightAt(phase){
+  const a=phase*TAU;
+  const sun=norm([.50*Math.cos(a),.66*Math.sin(a),-.94]);
+  const moon=norm([-.41*Math.cos(a),-.40*Math.sin(a),-.90]);
+  return {sun,moon,day:smooth(-.22,.23,sun[1]),warm:Math.exp(-Math.pow(sun[1]/.19,2))};
+}
+function timePeriod(phase){
+  if(phase<.105||phase>=.96)return 0;
+  if(phase<.397)return 1;
+  if(phase<.555)return 2;
+  return 3;
+}
 const islandUniforms = new Float32Array(islands.flatMap(([x,z,rx,rz])=>[x,z,rx,rz]));
 
 const skyVertex = `
 attribute vec2 aPosition;
-varying vec2 vScreen;
-void main(){vScreen=aPosition;gl_Position=vec4(aPosition,0.9999,1.);}
+uniform vec3 uRight,uUp,uForward;
+uniform vec2 uLens;
+varying vec3 vRay;
+void main(){
+  vRay=uForward+uRight*aPosition.x*uLens.x+uUp*aPosition.y*uLens.y;
+  gl_Position=vec4(aPosition,0.9999,1.);
+}
 `;
 const skyFragment = `
 precision highp float;
-varying vec2 vScreen;
-uniform vec3 uCam,uRight,uUp,uForward,uSun;
-uniform vec2 uLens;
-uniform float uTime;
+varying vec3 vRay;
+uniform vec3 uCam,uSun,uMoon;
+uniform float uTime,uDay,uWarm;
 uniform vec4 uIslands[12];
-vec3 horizon=vec3(.82,.66,.52);
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){
   vec2 i=floor(p),f=fract(p);
@@ -134,29 +163,48 @@ float cloud(vec2 p){
   p=turn*p*2.1+7.5; f+=.13*noise(p);
   p=turn*p*2.08; return f+.065*noise(p);
 }
-vec3 atmosphere(vec3 ray){
+vec3 stars(vec3 ray){
+  vec2 grid=vec2(atan(ray.x,-ray.z),asin(clamp(ray.y,-1.,1.)))*143.;
+  vec2 cell=floor(grid);
+  float id=hash(cell), nearStar=1.-smoothstep(.042,.27,length(fract(grid)-.5));
+  float sparkle=.77+.23*sin(uTime*(.65+id)+id*95.);
+  float smallStars=smoothstep(.936,1.,id)*nearStar*sparkle;
+  return mix(vec3(.47,.62,.86),vec3(.94,.85,.71),hash(cell+23.))*smallStars;
+}
+vec3 atmosphere(vec3 ray,vec3 horizon){
   float y=max(0.,ray.y);
   float sd=max(0.,dot(ray,uSun));
-  vec3 col=mix(horizon,vec3(.19,.40,.54),pow(smoothstep(0.,.79,y),.6));
-  col+=vec3(.49,.20,.07)*pow(sd,12.)*(1.-smoothstep(.17,.72,y));
-  col+=vec3(1.,.65,.35)*(.29*pow(sd,130.)+.24*pow(sd,690.));
-  col=mix(col,vec3(1.,.944,.726),smoothstep(.99961,.99972,sd));
+  float md=max(0.,dot(ray,uMoon));
+  float night=1.-uDay;
+  vec3 zenith=mix(vec3(.016,.029,.075),vec3(.17,.43,.63),uDay);
+  vec3 col=mix(horizon,zenith,pow(smoothstep(0.,.74,y),.51));
+  col+=vec3(.48,.19,.074)*pow(sd,12.)*(1.-smoothstep(.17,.72,y))*uWarm*max(uDay,.19);
+  col+=vec3(1.,.65,.35)*(.23*pow(sd,120.)+.32*pow(sd,680.))*smoothstep(-.12,.08,uSun.y);
+  col=mix(col,vec3(1.,.96,.81),smoothstep(.99965,.99974,sd)*smoothstep(-.03,.03,uSun.y));
+  if(night>.43&&y>.025)col+=stars(ray)*smoothstep(.43,.94,night)*smoothstep(.025,.25,y);
+  float moonGlow=smoothstep(.35,.95,night)*smoothstep(.01,.16,uMoon.y);
+  col+=vec3(.12,.19,.33)*(pow(md,28.)*.32+pow(md,240.)*.33)*moonGlow;
+  if(md>.99964&&moonGlow>0.){
+    float maria=noise(ray.xz*455.)*.20+noise(ray.xz*810.)*.07;
+    col=mix(col,(.77+maria)*vec3(.86,.92,1.),smoothstep(.99964,.99977,md)*moonGlow);
+  }
   if(ray.y>.013){
     float cloudHeight=max(200.,1100.-uCam.y);
     vec2 p=(uCam.xz+ray.xz*cloudHeight/max(.023,ray.y))*.0014;
     p.x+=uTime*.018;
     float f=cloud(p*vec2(.86,1.27));
     float feather=smoothstep(.44,.68,f)*smoothstep(.013,.12,ray.y);
-    vec3 shade=mix(vec3(.37,.43,.53),vec3(.76,.61,.55),pow(sd,3.));
-    vec3 light=mix(vec3(.83,.84,.84),vec3(1.,.85,.65),pow(sd,2.));
+    vec3 shade=mix(vec3(.028,.052,.116),mix(vec3(.37,.44,.55),vec3(.75,.58,.56),pow(sd,3.)*uWarm),uDay);
+    vec3 light=mix(vec3(.082,.112,.19)+vec3(.11,.12,.15)*pow(md,8.),mix(vec3(.85,.87,.87),vec3(1.,.83,.64),pow(sd,2.)*uWarm),uDay);
     vec3 c=mix(light,shade,smoothstep(.46,.78,f));
     col=mix(col,c,feather*.79);
   }
   return col;
 }
 void main(){
-  vec3 ray=normalize(uForward+uRight*vScreen.x*uLens.x+uUp*vScreen.y*uLens.y);
-  vec3 col=atmosphere(ray);
+  vec3 ray=normalize(vRay);
+  vec3 horizon=mix(vec3(.08,.115,.202),mix(vec3(.70,.78,.78),vec3(.91,.61,.47),uWarm),uDay);
+  vec3 col=vec3(0.);
   if(ray.y<0.){
     float t=-uCam.y/ray.y;
     vec2 p=uCam.xz+ray.xz*t;
@@ -181,11 +229,13 @@ void main(){
     sea+=vec3(.09,.15,.147)*(a*.15+b*.12+swell*.16+(detail-.5)*.45*fine);
     float foam=smoothstep(.43,.79,coast)*smoothstep(.87,.99,swell)*smoothstep(.35,.72,noise(p*.019))*fine;
     sea+=foam*vec3(.23,.26,.20);
-    vec3 reflection=mix(vec3(.35,.49,.51),horizon,pow(max(0.,dot(ray.xz,uSun.xz)),3.));
-    col=mix(sea,reflection,fresnel*.64);
-    col+=vec3(1.,.68,.40)*(pow(glint,55.)*.19+pow(glint,310.)*.73)*(1.+detail*.32);
-    col=mix(col,mix(vec3(.62,.67,.64),horizon,.55),1.-exp(-t*.000099));
-  }
+    vec3 reflection=mix(mix(vec3(.075,.12,.185),vec3(.35,.49,.51),uDay),horizon,pow(max(0.,dot(ray.xz,uSun.xz)),3.));
+    col=mix(sea*mix(vec3(.26,.39,.59),vec3(1.),uDay),reflection,fresnel*.64);
+    float moonglint=max(0.,dot(refl,uMoon));
+    col+=vec3(.43,.61,.94)*(pow(moonglint,51.)*.13+pow(moonglint,275.)*.38)*(1.-uDay);
+    col+=vec3(1.,mix(.93,.68,uWarm),mix(.76,.40,uWarm))*(pow(glint,55.)*.19+pow(glint,310.)*.73)*(1.+detail*.32)*smoothstep(-.07,.14,uSun.y);
+    col=mix(col,horizon,1.-exp(-t*.000099));
+  }else col=atmosphere(ray,horizon);
   gl_FragColor=vec4(col,1.);
 }
 `;
@@ -211,18 +261,19 @@ precision highp float;
 varying vec3 vWorld,vNormal;
 varying vec4 vColor;
 varying float vDepth;
-uniform vec3 uSun,uCam;
-uniform float uMode,uOpacity;
+uniform vec3 uSun,uMoon,uCam;
+uniform float uMode,uOpacity,uDay,uWarm;
 void main(){
   vec3 n=normalize(vNormal);
-  vec3 light=normalize(uSun+vec3(0.,.47,0.));
+  vec3 light=normalize(mix(uMoon,uSun,uDay)+vec3(0.,.47,0.));
   float lambert=max(0.,dot(n,light));
   float spec=pow(max(0.,dot(n,normalize(light+normalize(uCam-vWorld)))),28.);
-  vec3 col=vColor.rgb*(.53+.43*lambert+.16*max(n.y,0.));
-  col+=vec3(1.,.77,.55)*spec*.16;
+  vec3 col=vColor.rgb*(.53+.43*lambert+.16*max(n.y,0.))*mix(vec3(.26,.38,.57),vec3(1.),uDay);
+  col+=mix(vec3(.3,.48,.78),vec3(1.,.87,.71),uDay)*spec*.16;
   if(uMode>.5)col=vColor.rgb*(.85+.3*lambert);
   float haze=1.-exp(-max(0.,vDepth)*.000105);
-  col=mix(col,vec3(.65,.665,.64),haze*(uMode>.5?.27:1.));
+  vec3 hazeColor=mix(vec3(.08,.115,.202),mix(vec3(.70,.78,.78),vec3(.91,.61,.47),uWarm),uDay);
+  col=mix(col,hazeColor,haze*(uMode>.5?.27:1.));
   gl_FragColor=vec4(col,vColor.a*uOpacity);
 }
 `;
@@ -276,7 +327,7 @@ function foil(out,points,thickness,top,bottom,edge){
     quad(out,upper[j],upper[i],lower[i],lower[j],edge);
   }
 }
-function buildJet(){
+function buildJet(lights=[]){
   const out=[];
   const body=rgba(0xadb4ae), titanium=rgba(0x747e7f), dark=rgba(0x252d35);
   tube(out,[[0,.04,-9.4,.025,.025],[0,.03,-7.7,.51,.41],[0,.06,-4.45,1.08,.83],[0,.02,-1.9,1.48,.94],[0,-.03,2.9,1.55,.76],[0,-.10,5.6,1.12,.56],[0,-.10,6.5,.04,.04]],
@@ -297,7 +348,7 @@ function buildJet(){
     tube(out,[[side*1.31,-.35,-2.45,0,0],[side*1.31,-.35,-2.40,.56,.45]], [dark],12);
     const stripe=[p(5.35,-.167,3.2),p(7.31,-.30,3.26),p(7.1,-.30,2.85),p(5.2,-.152,2.80)];
     quad(out,...stripe,rgba(0x6b9189));
-    tube(out,[[side*8.15,-.47,2.5,.025,.02],[side*8.36,-.47,2.7,.14,.12],[side*8.37,-.47,3.29,.10,.08],[side*8.39,-.47,3.42,.025,.02]],
+    tube(lights,[[side*8.15,-.47,2.5,.025,.02],[side*8.36,-.47,2.7,.14,.12],[side*8.37,-.47,3.29,.10,.08],[side*8.39,-.47,3.42,.025,.02]],
       Array(3).fill(rgba(side===1?0xa6ffca:0xff826b)),8);
   }
   return out;
@@ -377,18 +428,22 @@ const map=mapCanvas.getContext('2d');
 const held=new Set(), touches=new Map();
 const progress={roll:0,loop:0,rollDone:false,loopDone:false};
 const lens=[1,.57];
+const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=130, throttle=.5;
 let gate=0, mode='route', cameraMode=0, started=false, paused=false, error=false;
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
 let camera, trails=[[],[]], audio;
+let phase=timePresets[2].phase, light=lightAt(phase), timeShift, periodShown=-1;
+let mouseEnabled=true, mouseAim=null;
 
 function initializeGraphics(){
   const sky=program(skyVertex,skyFragment),mesh=program(meshVertex,meshFragment);
   const screen=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const lights=[];
   return {
-    sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(buildJet()),
+    sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(buildJet(lights)),jetLights:buffer(lights),
     ring:buffer(buildRing(ringRadius,3.9,rgba(0xb7f9d7))),
     halo:buffer(buildRing(ringRadius,12,rgba(0x89efbc,.18))),
     dormant:buffer(buildRing(ringRadius,2.8,rgba(0xe6dcc2,.42))),
@@ -417,7 +472,10 @@ function setCameraUniforms(u){
   gl.uniform3fv(u.uRight,camera.right);
   gl.uniform3fv(u.uUp,camera.up);
   gl.uniform3fv(u.uForward,camera.forward);
-  gl.uniform3fv(u.uSun,sun);
+  gl.uniform3fv(u.uSun,light.sun);
+  gl.uniform3fv(u.uMoon,light.moon);
+  gl.uniform1f(u.uDay,light.day);
+  gl.uniform1f(u.uWarm,light.warm);
   gl.uniform2fv(u.uLens,lens);
 }
 function bindMesh(mesh,data){
@@ -479,7 +537,10 @@ function render(axes){
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(mesh.handle);setCameraUniforms(mesh.u);
   draw(terrain,[0,0,0],identity);
-  if(cameraMode!==2)draw(jet,pos,axes);
+  if(cameraMode!==2){
+    draw(jet,pos,axes);
+    draw(graphics.jetLights,pos,axes,1);
+  }
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   renderExhaust();
   if(mode==='route'&&gate<gates.length){
@@ -507,6 +568,43 @@ function registerStunt(kind,step,direction,previous){
 function pressed(...codes){
   return codes.some(code=>held.has(code)||[...touches.values()].includes(code));
 }
+function setMouseAim(aim){
+  const changed=Boolean(aim)!==Boolean(mouseAim);
+  mouseAim=aim;
+  if(changed){
+    stage.classList.toggle('cursor-flight',Boolean(aim));
+    $('cursor-center').hidden=!aim;
+  }
+}
+function cursorAxis(offset){
+  const amount=smooth(.08,.94,Math.abs(offset));
+  return Math.sign(offset)*amount;
+}
+stage.addEventListener('pointermove',event=>{
+  const overControls=event.target.closest('button,.panel,.pause');
+  if(!mouseEnabled||!started||paused||error||overControls||(event.pointerType!=='mouse'&&event.pointerType!=='pen')){
+    setMouseAim(null);
+    return;
+  }
+  const rect=stage.getBoundingClientRect();
+  setMouseAim([
+    cursorAxis((event.clientX-rect.left-rect.width*.5)/(rect.width*.44)),
+    cursorAxis((rect.top+rect.height*.5-event.clientY)/(rect.height*.42))
+  ]);
+});
+stage.addEventListener('pointerleave',()=>setMouseAim(null));
+stage.addEventListener('wheel',event=>{
+  if(!mouseAim||event.ctrlKey||event.deltaY===0)return;
+  event.preventDefault();
+  const amount=event.deltaMode===0?clamp(Math.abs(event.deltaY)*.00065,.008,.15):.075;
+  throttle=clamp(throttle-Math.sign(event.deltaY)*amount,0,1);
+},{passive:false});
+function toggleMouse(){
+  mouseEnabled=!mouseEnabled;
+  $('mouse').setAttribute('aria-pressed',mouseEnabled);
+  if(!mouseEnabled)setMouseAim(null);
+  setToast(mouseEnabled?'Управление мышью включено':'Управление мышью выключено');
+}
 function checkGate(previous){
   if(mode!=='route'||gate>=gates.length)return;
   const {p}=gates[gate], normal=gateAxes[gate][2];
@@ -519,7 +617,8 @@ function checkGate(previous){
   chime(gate===gates.length?523.25:392);
 }
 function simulate(dt){
-  const lateral=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
+  const keyboardTurn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
+  const lateral=keyboardTurn||(mouseAim?.[0]??0);
   const elevator=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
   const aileron=Number(pressed('KeyQ'))-Number(pressed('KeyE'));
   const thrust=Number(pressed('ShiftLeft','ShiftRight','Equal','NumpadAdd'))-Number(pressed('ControlLeft','ControlRight','Minus','NumpadSubtract'));
@@ -528,7 +627,8 @@ function simulate(dt){
   speed=mix(speed,speedGoal,1-Math.exp(-dt*.95));
   const pitchStep=elevator*dt*1.54;
   const rollStep=aileron*dt*2.48;
-  pitch=angle(elevator?pitch+pitchStep:pitch-angle(pitch)*Math.min(1,dt*2.35));
+  const targetPitch=(mouseAim?.[1]??0)*.47;
+  pitch=angle(elevator?pitch+pitchStep:pitch+angle(targetPitch-pitch)*Math.min(1,dt*2.35));
   const bank=-lateral*.76;
   roll=angle(aileron?roll+rollStep:roll+angle(bank-roll)*Math.min(1,dt*4.55));
   yaw=angle(yaw+lateral*dt*.63*mix(.93,1.13,throttle));
@@ -696,6 +796,30 @@ function updateAudio(adjustVolume=false){
   const notes=[[65.406,98,130.813,164.814],[55,82.407,130.813,164.814],[58.27,87.307,116.54,174.614],[49,73.416,98,146.832]];
   voices.forEach((tone,i)=>tone.frequency.setTargetAtTime(notes[chord][i],t,1.9));
 }
+function updateTime(dt){
+  if(timeShift){
+    timeShift.elapsed+=dt;
+    phase=mix(timeShift.from,timeShift.to,smooth(0,1.8,timeShift.elapsed));
+    if(timeShift.elapsed>=1.8)timeShift=null;
+  }else if(started&&!paused){
+    phase+=dt/dayLength;
+  }
+  phase%=1;
+  light=lightAt(phase);
+  const period=timePeriod(phase);
+  if(period!==periodShown){
+    const {label,icon}=timePresets[period];
+    $('time-label').textContent=label;
+    $('time-icon').setAttribute('d',icon);
+    $('time').setAttribute('aria-label',label+'. Перейти к следующему времени суток');
+    periodShown=period;
+  }
+}
+function advanceTime(){
+  const selected=(timeShift?.to??phase)%1;
+  const next=timePresets[(timePeriod(selected)+1)%timePresets.length].phase;
+  timeShift={from:phase,to:phase+(1+next-phase)%1,elapsed:0};
+}
 function updateStatus(){
   $('status').textContent=paused?'Пауза':!started?'Готов к полёту':mode==='free'?'Свободный полёт':'В полёте';
 }
@@ -710,7 +834,7 @@ function pause(value){
   paused=value;
   $('pause').hidden=!value;$('touch').hidden=value;
   $('pause-button').setAttribute('aria-label',value?'Продолжить полёт':'Пауза');
-  held.clear();touches.clear();updateStatus();updateAudio(true);
+  held.clear();touches.clear();setMouseAim(null);updateStatus();updateAudio(true);
   if(value)$('resume').focus();else if($('pause').contains(document.activeElement))$('pause-button').focus();
 }
 function resetFlight(full=false){
@@ -728,6 +852,7 @@ function resetFlight(full=false){
     pos=spawn.slice();yaw=0;pitch=0;
   }
   roll=0;throttle=.5;speed=130;trails=[[],[]];
+  setMouseAim(null);
   view(jetAxes(yaw,pitch,roll),0,true);
 }
 function setMode(value){
@@ -753,13 +878,14 @@ window.addEventListener('keydown',event=>{
   if(event.repeat)return;
   switch(event.code){
     case 'KeyC': if(!error&&!event.ctrlKey)changeCamera();break;
+    case 'KeyM': if(!error&&!event.ctrlKey)toggleMouse();break;
     case 'KeyP': if(!event.ctrlKey)pause(!paused);break;
     case 'Escape': if(!document.fullscreenElement)pause(!paused);break;
     case 'KeyR': if(started&&!paused&&!event.ctrlKey)resetFlight();break;
   }
 });
 window.addEventListener('keyup',event=>held.delete(event.code));
-window.addEventListener('blur',()=>{held.clear();touches.clear();});
+window.addEventListener('blur',()=>{held.clear();touches.clear();setMouseAim(null);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)pause(true);});
 for(const button of $('touch').querySelectorAll('[data-key]')){
   button.addEventListener('pointerdown',event=>{
@@ -772,6 +898,8 @@ for(const button of $('touch').querySelectorAll('[data-key]')){
   }
 }
 $('start').addEventListener('click',start);
+$('time').addEventListener('click',advanceTime);
+$('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
 $('view').addEventListener('click',changeCamera);
 $('pause-button').addEventListener('click',()=>pause(!paused));
@@ -795,6 +923,9 @@ function showError(message){
   $('touch').hidden=true;
   $('view').disabled=true;
   $('pause-button').disabled=true;
+  $('time').disabled=true;
+  $('mouse').disabled=true;
+  setMouseAim(null);
   $('intro').querySelector('p').textContent=message;
   $('status').textContent='3D недоступно';
 }
@@ -808,8 +939,10 @@ if(gl){
     let previous=performance.now(),hudTime=-Infinity;
     const frame=now=>{
       if(error)return;
-      const dt=clamp((now-previous)/1000,0,.05);
+      const elapsed=clamp((now-previous)/1000,0,.3);
+      const dt=Math.min(elapsed,.05);
       previous=now;
+      updateTime(elapsed);
       if(!paused){
         clock+=dt;
         if(started)simulate(dt);
