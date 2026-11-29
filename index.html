@@ -1857,7 +1857,12 @@ function autoPilot(){
   }
   const ahead=[Math.sin(yaw),0,-Math.cos(yaw)];
   const ground=Math.max(...[0,250,500,780].map(d=>surfaceHeight(add(pos,scale(ahead,d)))));
-  const clearancePitch=clamp(Math.atan2(ground+105-pos[1],385),-.52,.60);
+  const course=yaw+angle(heading-yaw)*.36,anticipated=[Math.sin(course),0,-Math.cos(course)];
+  const terrainPitch=Math.max(...[140,260,410,590,810,1080].map(d=>{
+    const obstacle=surfaceHeight(add(pos,scale(anticipated,d)));
+    return Math.atan2(obstacle+126-pos[1],d);
+  }));
+  const clearancePitch=clamp(Math.max(Math.atan2(ground+105-pos[1],385),terrainPitch),-.52,.60);
   climb=Math.max(climb,clearancePitch);
   const aligned=dot(forward,lead);
   arena.autoFire=Boolean(drone&&!evading&&range<2000&&aligned>.995&&climb<Math.asin(clamp(wanted[1],-1,1))+.085);
