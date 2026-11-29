@@ -36,6 +36,8 @@
 .lead-marker{position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;border:1px solid #ffd68abf;border-radius:50%;box-shadow:0 0 0 1px #32240d9c;pointer-events:none}.lead-marker::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#ffdf9d}.lead-marker.locked{border-color:#ffde94;box-shadow:0 0 8px #ffce72a6}
 .stage.map-wide .panel{width:min(470px,calc(100% - 18px))}.stage.map-wide .map{display:block;height:auto;aspect-ratio:440/226;max-height:44dvh}
 .combat-row{flex-wrap:wrap;gap:4px 8px}
+.marker,.lead-marker,.missile-marker{left:0;top:0;will-change:transform}
+.stage.free-view{cursor:grab}.stage.free-view:active{cursor:grabbing}.observer-caption{max-width:calc(100% - 22px);white-space:normal;text-align:center}
 .observer-caption{position:absolute;left:50%;bottom:19px;transform:translateX(-50%);background:#16242de8;border:1px solid #b5d2ce75;border-radius:7px;padding:7px 11px;color:#e5f3eb;font-size:13px;white-space:nowrap}
 @media(max-width:1050px){.observer-caption{bottom:66px}}
 @media(max-width:700px){.stage.map-wide .panel{top:calc(max(8px,env(safe-area-inset-top)) + 107px)}}
@@ -57,6 +59,7 @@
       <button class="icon" id="view" type="button" aria-label="Переключить камеру" title="Камера (C)"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3"/></svg><span>Камера</span></button>
       <button class="icon" id="pause-button" type="button" aria-label="Пауза" title="Пауза (P)" disabled><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
       <button class="icon" id="full" type="button" aria-label="Полный экран" aria-pressed="false" title="Полный экран (F)"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path id="full-icon" d="M9 4H4v5m11-5h5v5m-5 11h5v-5m-11 5H4v-5"/></svg></button>
+      <button class="icon" id="quality" type="button" aria-label="Графика: авто" title="Сменить качество графики"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V12m5 7V7m6 12v-9m5 9V4"/></svg><span id="quality-label">Авто</span></button>
     </div>
   </header>
     <div class="hud">
@@ -102,7 +105,7 @@
       <div class="keygroup"><kbd>F</kbd> Полный экран</div>
       <div class="keygroup"><kbd>G</kbd> Карта архипелага</div>
     </div></details>
-    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="intercept" type="button" aria-pressed="true">Перехват</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="observe" type="button" aria-pressed="false" title="Автопилот играет, C меняет ракурс">Наблюдение</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
+    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="intercept" type="button" aria-pressed="true">Перехват</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="observe" type="button" aria-pressed="false" title="Автопилот играет, C меняет ракурс">Наблюдение</button><button class="mode" id="observer-free" type="button" aria-pressed="false" hidden>Свободная камера</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
   </footer>
   </section>
 </main>
@@ -453,13 +456,13 @@ function islandHeight(x,z,island){
   }
   return ordinary;
 }
-function buildTerrain(terrainIslands=islands){
+function buildTerrain(terrainIslands=islands,detail=1){
   const out=[];
   const sand=rgba(0xb8a986), shore=rgba(0xd1b897), moss=rgba(0x59765a);
   const basalt=rgba(0x515c55), summit=rgba(0x82887a);
   for(const island of terrainIslands){
     const [cx,cz,rx,rz,height,profile]=island;
-    const steps=Math.round(clamp(Math.max(rx,rz)/18,51,76));
+    const steps=Math.round(clamp(Math.max(rx,rz)/18,51,76)*detail);
     const dx=rx*2.22/steps,dz=rz*2.22/steps;
     const vertices=Array.from({length:steps+1},(_,j)=>Array.from({length:steps+1},(_,i)=>{
       const x=cx+rx*1.11*(i*2/steps-1),z=cz+rz*1.11*(j*2/steps-1);
@@ -548,34 +551,48 @@ const flocks=[
 ];
 const scenerySolids=[];
 const settlements=[
-  {name:'Мыс Лиры',x:-720,z:50,island:0},
-  {name:'Порт Ветра',x:1150,z:-1610,island:1},
-  {name:'Рифовый пост',x:68,z:-2242,island:4},
-  {name:'Восточная гавань',x:6710,z:-3230,island:25},
-  {name:'Северный форт',x:-3860,z:-12900,island:18}
+  {name:'Мыс Лиры',x:-480,z:-160,island:0,heading:-.2},
+  {name:'Порт Ветра',x:1030,z:-1640,island:1,heading:.35,port:true},
+  {name:'Рифовый пост',x:128,z:-2272,island:4,heading:.35,small:true},
+  {name:'Восточная гавань',x:6410,z:-3440,island:25,heading:-.2,port:true},
+  {name:'Северный форт',x:-3710,z:-13020,island:18,heading:.35}
 ];
+function townPoint(town,along,side){
+  const c=Math.cos(town.heading),s=Math.sin(town.heading);
+  const bend=side+Math.sin(along/104)*12;
+  return [town.x+c*along-s*bend,town.z+s*along+c*bend];
+}
 const groundUnits=[];
 for(const town of settlements){
   let placed=0;
   const island=islands[town.island];
-  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
-    const x=town.x+i*42,z=town.z+j*45;
-    const h=islandHeight(x,z,island);
-    if(h<5||h>420||Math.abs(h-islandHeight(x+9,z,island))>15||
-      Math.abs(h-islandHeight(x,z+9,island))>15)continue;
+  for(const street of (town.small?[0]:[-70,0,70]))for(const side of [-1,1])for(let i=-5;i<=5;i++){
+    const seed=Math.abs(i*177+street*17+side*61+town.x);
+    if(seed%9===0)continue;
+    const [x,z]=townPoint(town,i*35+seed%13-6,street+side*(18+seed%7));
+    const heading=town.heading+(side>0?Math.PI:0)+.075*Math.sin(seed);
+    const variant=town.port&&Math.abs(street)>20?3:seed%4;
+    const width=variant===3?23+seed%7:11+seed%10,depth=variant===3?20+seed%6:11+seed%6;
+    const samples=[];
+    for(const dx of [-width*.52,0,width*.52])for(const dz of [-depth*.54,0,depth*.54]){
+      samples.push(islandHeight(x+Math.cos(heading)*dx-Math.sin(heading)*dz,
+        z+Math.sin(heading)*dx+Math.cos(heading)*dz,island));
+    }
+    const h=Math.max(...samples),lower=Math.min(...samples);
+    if(lower<3||h>420||h-lower>8.5)continue;
     const battery=placed===0||placed===15;
-    const width=17+Math.abs(i*29-j*11)%9,depth=16+Math.abs(j*17+i*13)%9;
-    const total=battery?11:13+Math.abs(i*13+j*17)%24;
-    groundUnits.push({id:groundUnits.length,p:[x,h-3,z],width,depth,height:total,
-      battery,variant:Math.abs(i*5+j*7)%3,town:town.name});
+    const total=battery?9:variant===2?17+seed%8:variant===3?10+seed%5:8+seed%7;
+    groundUnits.push({id:groundUnits.length,p:[x,h+.2,z],base:lower-.8,width,depth,height:total,
+      battery,variant,town:town.name,heading});
     placed++;
   }
 }
 const groundCells=new Map();
 const groundCellKey=(x,z)=>Math.floor(x/320)+','+Math.floor(z/320);
 for(const unit of groundUnits){
-  for(const x of [unit.p[0]-unit.width*.5,unit.p[0]+unit.width*.5]){
-    for(const z of [unit.p[2]-unit.depth*.5,unit.p[2]+unit.depth*.5]){
+  const reach=Math.hypot(unit.width,unit.depth)*.5;
+  for(const x of [unit.p[0]-reach,unit.p[0]+reach]){
+    for(const z of [unit.p[2]-reach,unit.p[2]+reach]){
       const key=groundCellKey(x,z),cell=groundCells.get(key)??[];
       if(!cell.includes(unit))cell.push(unit);
       groundCells.set(key,cell);
@@ -589,17 +606,32 @@ function blockMesh(out,x,y,z,w,h,d,color,roof=color){
   quad(out,top(e),top(c),top(b),top(a),roof);
 }
 function makeGroundMeshes(){
-  const houses=[0xa99d83,0x839d9c,0xbe9275].map((color,i)=>{
+  const houses=[0xd1bea5,0xb6bdb2,0xcbad92,0x889393].map((color,i)=>{
     const out=[];
-    blockMesh(out,0,0,0,1,.86,1,rgba(color),rgba(0x66575a+i*0x030200));
-    blockMesh(out,.11,.86,.03,.54,.14,.65,rgba(0xa87765));
-    for(const x of [-.27,0,.27])for(const y of [.26,.48,.67]){
-      blockMesh(out,x,y,-.509,.15,.09,.025,rgba(0x57737b));
-      blockMesh(out,.506,y,x,.02,.09,.15,rgba(0x6a8690));
+    const eave=i===2?.88:.69,roof=rgba([0x9e5948,0x545d64,0x776756,0x657c79][i]);
+    blockMesh(out,0,0,0,1,eave,1,rgba(color));
+    if(i===2){
+      blockMesh(out,0,.86,0,1.05,.07,1.04,roof);
+      blockMesh(out,.20,.93,.09,.31,.07,.27,rgba(0xc4bfae));
+    }else{
+      const a=[-.55,eave,-.54],b=[.55,eave,-.54],c=[.55,eave,.54],d=[-.55,eave,.54];
+      const front=[.04,1,-.54],back=[.04,1,.54];
+      quad(out,a,d,back,front,roof);
+      quad(out,c,b,front,back,roof);
+      triangle(out,b,a,front,rgba(color));
+      triangle(out,d,c,back,rgba(color));
     }
+    const floors=i===2?[.22,.43,.65]:i===3?[.36]:[.27,.49];
+    for(const x of [-.29,0,.29])for(const y of floors){
+      blockMesh(out,x,y,-.507,.18,.12,.017,rgba(0x5e7477));
+      if(i!==3)blockMesh(out,.507,y,x,.017,.11,.16,rgba(0x788b8b));
+    }
+    blockMesh(out,-.13,0,-.507,.16,.23,.016,rgba(0x796451));
     return buffer(out);
   });
-  const turret=[],rubble=[];
+  const turret=[],rubble=[],foundation=[],proxy=[];
+  blockMesh(foundation,0,0,0,1,1,1,rgba(0x89867b));
+  blockMesh(proxy,0,0,0,1,.72,1,rgba(0xb7aa94),rgba(0x7b6357));
   blockMesh(turret,0,0,0,1,.31,1,rgba(0x696b59));
   blockMesh(turret,0,.31,.11,.79,.31,.76,rgba(0x3c544c));
   for(const side of [-1,1]){
@@ -608,7 +640,40 @@ function makeGroundMeshes(){
   }
   for(let i=0;i<7;i++)blockMesh(rubble,Math.cos(i*2.39)*.32,0,Math.sin(i*2.39)*.34,.21,
     .10+i%3*.048,.27,rgba(i%2?0x5e4b47:0x51463f));
-  return {houses,turret:buffer(turret),rubble:buffer(rubble)};
+  return {houses,turret:buffer(turret),rubble:buffer(rubble),foundation:buffer(foundation),proxy:buffer(proxy)};
+}
+function buildTownRoads(){
+  const out=[];
+  for(const town of settlements){
+    const island=islands[town.island];
+    function point(along,side,offset){
+      const [x,z]=townPoint(town,along,side);
+      return [x,islandHeight(x,z,island)+offset,z];
+    }
+    function strip(a,b,c,d,color){
+      if(Math.min(a[1],b[1],c[1],d[1])>1&&Math.max(a[1],b[1],c[1],d[1])-Math.min(a[1],b[1],c[1],d[1])<13){
+        quad(out,b,a,d,c,color);
+      }
+    }
+    for(const street of (town.small?[0]:[-70,0,70])){
+      for(let along=-188;along<188;along+=8){
+        const a=point(along,street-5.3,.33),b=point(along+8,street-5.3,.33);
+        const c=point(along+8,street+5.3,.33),d=point(along,street+5.3,.33);
+        strip(a,b,c,d,rgba(street===0?0x63696a:0x817e72));
+        if(street===0&&Math.round(along/8)%3===0){
+          strip(point(along,street-.17,.41),point(along+5,street-.17,.41),
+            point(along+5,street+.17,.41),point(along,street+.17,.41),rgba(0xcac0a2));
+        }
+      }
+    }
+    if(!town.small)for(const along of [-144,145]){
+      for(let side=-70;side<70;side+=7){
+        strip(point(along-4.2,side,.36),point(along+4.2,side,.36),
+          point(along+4.2,side+7,.36),point(along-4.2,side+7,.36),rgba(0x78796e));
+      }
+    }
+  }
+  return out;
 }
 function buildLandmarks(lights){
   const out=[];
@@ -804,6 +869,7 @@ const makeFleet=()=>boatRoutes.map(()=>({hull:8,sinking:null}));
 let fleet=makeFleet();
 let mode='intercept', cameraMode=0, started=false, paused=false, error=false;
 let observerCamera=0,observerDelay=0;
+const freeCamera={p:null,yaw:0,pitch:0,speed:240,pointer:null};
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
 let camera, trails=[[],[]], audio;
 let phase=timePresets[2].phase, light=lightAt(phase), timeShift, periodShown=-1;
@@ -812,6 +878,13 @@ let mouseFiring=false;
 let arena=createArena();
 let impact=null;
 let renderScale=1,frameAverage=1/60,qualityTime=0;
+const qualityOptions=[
+  {label:'Авто',near:2550,mid:6300,trees:4550,range:16100,pixels:1900000},
+  {label:'Экономно',near:0,mid:3100,trees:1900,range:11500,pixels:810000},
+  {label:'Баланс',near:1750,mid:5000,trees:3400,range:14500,pixels:1450000},
+  {label:'Высокая',near:4300,mid:9200,trees:6700,range:17700,pixels:2700000}
+];
+let qualityIndex=0,quality=qualityOptions[0];
 const combatMode=()=>mode!=='free';
 const makeGroundState=()=>groundUnits.map(unit=>({hp:unit.battery?6:5,at:null,armedAt:0}));
 let groundState=makeGroundState();
@@ -834,9 +907,10 @@ function initializeGraphics(){
     sky,mesh,screen,terrain:islands.map(island=>{
       const trees=[];
       appendVegetation(trees,island);
-      return {island,data:buffer(buildTerrain([island])),trees:buffer(trees)};
+      return {island,levels:[1,.55,.29].map(detail=>buffer(buildTerrain([island],detail))),trees:buffer(trees)};
     }),
     landmarks:buffer(buildLandmarks(landmarkLights)),landmarkLights:buffer(landmarkLights),ground:makeGroundMeshes(),
+    roads:buffer(buildTownRoads()),
     boat:buffer(buildBoat()),birds:buildBirds(),
     jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
@@ -869,7 +943,37 @@ function view(axes,dt,snap=false){
   const up=norm(cross(reference,direction));
   camera={eye,offsetFromJet,forward:direction,up,right:norm(cross(direction,up))};
 }
-const observerViews=['Сбоку','Сзади','За целью','Сверху'];
+const observerViews=['Сбоку','Сзади','За целью','Сверху','Свободная камера'];
+const inFreeCamera=()=>mode==='observe'&&observerCamera===4;
+function selectObserverView(index){
+  const previous=camera;
+  observerCamera=index;
+  if(inFreeCamera()&&!freeCamera.p){
+    freeCamera.p=previous?.eye.slice()??add(pos,[-70,45,65]);
+    const forward=previous?.forward??norm(sub(pos,freeCamera.p));
+    freeCamera.yaw=Math.atan2(forward[0],-forward[2]);
+    freeCamera.pitch=Math.asin(clamp(forward[1],-.97,.97));
+  }
+  camera=null;
+  freeCamera.pointer=null;
+  held.clear();
+  $('observer-free').setAttribute('aria-pressed',inFreeCamera());
+  stage.classList.toggle('free-view',inFreeCamera());
+}
+function viewFreeCamera(dt){
+  if(!freeCamera.p)selectObserverView(4);
+  const forward=[Math.sin(freeCamera.yaw),0,-Math.cos(freeCamera.yaw)];
+  const right=[Math.cos(freeCamera.yaw),0,Math.sin(freeCamera.yaw)];
+  const move=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
+  const strafe=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
+  const rise=Number(pressed('KeyE','PageUp'))-Number(pressed('KeyQ','PageDown'));
+  const vector=norm(add(add(scale(forward,move),scale(right,strafe)),[0,rise,0]));
+  const pace=freeCamera.speed*(pressed('ShiftLeft','ShiftRight')?3:1);
+  freeCamera.p=add(freeCamera.p,scale(vector,pace*dt));
+  freeCamera.p[1]=clamp(freeCamera.p[1],surfaceHeight(freeCamera.p)+6,12500);
+  const direction=[forward[0]*Math.cos(freeCamera.pitch),Math.sin(freeCamera.pitch),forward[2]*Math.cos(freeCamera.pitch)];
+  camera={eye:freeCamera.p,forward:direction,up:cross(right,direction),right,offsetFromJet:sub(freeCamera.p,pos)};
+}
 function viewObserver(axes,dt){
   const subject=arena.autoTarget?.charge>0?arena.autoTarget.p:pos;
   const drift=clock*.14+.52;
@@ -994,11 +1098,18 @@ function renderWaterTraffic(){
 function renderGroundUnits(){
   for(const unit of groundUnits){
     const delta=sub(unit.p,camera.eye);
-    if(dot(delta,camera.forward)<-70||length(delta)>5700)continue;
+    const distance=length(delta);
+    if(dot(delta,camera.forward)<-70||distance>quality.trees+2500)continue;
     const state=groundState[unit.id],size=[unit.width,unit.height,unit.depth];
-    const heading=unit.battery&&state.hp>0?Math.atan2(pos[0]-unit.p[0],unit.p[2]-pos[2]):0;
+    const heading=unit.battery&&state.hp>0?Math.atan2(pos[0]-unit.p[0],unit.p[2]-pos[2]):unit.heading;
     const axes=jetAxes(heading,0,0).map((axis,i)=>scale(axis,size[i]));
-    const mesh=state.hp<=0?graphics.ground.rubble:unit.battery?graphics.ground.turret:graphics.ground.houses[unit.variant];
+    const detailed=distance<quality.near+1200;
+    if(detailed){
+      const baseAxes=jetAxes(unit.heading,0,0).map((axis,i)=>scale(axis,[unit.width,unit.p[1]-unit.base+.18,unit.depth][i]));
+      draw(graphics.ground.foundation,[unit.p[0],unit.base,unit.p[2]],baseAxes);
+    }
+    const mesh=state.hp<=0?graphics.ground.rubble:unit.battery?graphics.ground.turret:
+      detailed?graphics.ground.houses[unit.variant]:graphics.ground.proxy;
     draw(mesh,unit.p,axes);
   }
 }
@@ -1283,10 +1394,10 @@ function renderImpactEffects(){
 }
 function render(axes){
   updateWaterTraffic();
-  const dpr=Math.min(devicePixelRatio||1,1.65,1550/canvas.clientWidth)*renderScale;
+  const dpr=Math.min(devicePixelRatio||1,1.7,Math.sqrt(quality.pixels/(canvas.clientWidth*canvas.clientHeight)))*renderScale;
   const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
-  lens[1]=(width/height<.95?.69:.57)+(impact?0:smooth(125,292,speed)*.13);
+  lens[1]=(width/height<.95?.69:.57)+(impact||inFreeCamera()?0:smooth(125,292,speed)*.13);
   lens[0]=lens[1]*width/height;
   const {sky,screen,mesh,terrain,jet}=graphics;
   gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1303,28 +1414,33 @@ function render(axes){
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(mesh.handle);setCameraUniforms(mesh.u);
-  for(const {island,data,trees} of terrain){
+  const lowGpu=qualityIndex===0&&renderScale<.77?.67:1;
+  for(const {island,levels,trees} of terrain){
     const delta=[island[0]-camera.eye[0],-camera.eye[1],island[1]-camera.eye[2]];
     const reach=Math.max(island[2],island[3])+island[4];
-    if(Math.hypot(delta[0],delta[2])<17200+reach&&dot(delta,camera.forward)>-reach){
-      draw(data,[0,0,0],identity,2);
-      if(trees.count&&length(delta)<8000+reach)draw(trees,[0,0,0],identity);
+    const distance=Math.max(0,length(delta)-reach);
+    if(distance<quality.range&&dot(delta,camera.forward)>-reach){
+      const level=distance<quality.near*lowGpu?0:distance<quality.mid*lowGpu?1:2;
+      draw(levels[level],[0,0,0],identity,level===2?0:2);
+      if(trees.count&&distance<quality.trees*lowGpu)draw(trees,[0,0,0],identity);
     }
   }
   draw(graphics.landmarks,[0,0,0],identity);
   draw(graphics.landmarkLights,[0,0,0],identity,1);
+  draw(graphics.roads,[0,0,0],identity);
   renderGroundUnits();
   renderWaterTraffic();
   renderFlocks();
   if(impact&&impact.elapsed>=impact.contact){
     renderWreck();
-  }else if(impact||cameraMode!==2){
+  }else if(impact||mode==='observe'||cameraMode!==2){
     const aircraft=impactPlanePosition();
     draw(jet,aircraft,axes);
     draw(graphics.jetLights,aircraft,axes,1);
   }
   for(const drone of arena.drones){
     if(drone===impact?.drone)continue;
+    if(length(sub(drone.p,camera.eye))>quality.range)continue;
     const droneAxes=jetAxes(drone.yaw,drone.pitch,drone.bank);
     draw(graphics.drone,drone.p,droneAxes);
     draw(graphics.droneLights,drone.p,droneAxes,1);
@@ -1334,7 +1450,8 @@ function render(axes){
     flowContext.clearRect(0,0,flowCanvas.width,flowCanvas.height);
   }else{
     renderEffects();
-    renderAirflow();
+    if(!inFreeCamera())renderAirflow();
+    else flowContext.clearRect(0,0,flowCanvas.width,flowCanvas.height);
   }
 }
 function setToast(text){
@@ -1369,6 +1486,15 @@ function cursorAxis(offset){
   return Math.sign(offset)*Math.pow(travel,.92);
 }
 stage.addEventListener('pointermove',event=>{
+  if(inFreeCamera()){
+    const pointer=freeCamera.pointer;
+    if(pointer?.id===event.pointerId){
+      freeCamera.yaw=angle(freeCamera.yaw+(event.clientX-pointer.x)*.005);
+      freeCamera.pitch=clamp(freeCamera.pitch-(event.clientY-pointer.y)*.005,-1.51,1.51);
+      pointer.x=event.clientX;pointer.y=event.clientY;
+    }
+    return;
+  }
   if(mode==='observe'||!mouseEnabled||!started||paused||error||overControls(event.target)||(event.pointerType!=='mouse'&&event.pointerType!=='pen')){
     setMouseAim(null);
     return;
@@ -1381,13 +1507,27 @@ stage.addEventListener('pointermove',event=>{
 });
 stage.addEventListener('pointerleave',()=>{mouseFiring=false;setMouseAim(null);});
 stage.addEventListener('pointerdown',event=>{
+  if(inFreeCamera()&&event.button===0&&!overControls(event.target)){
+    event.preventDefault();
+    stage.focus({preventScroll:true});
+    stage.setPointerCapture?.(event.pointerId);
+    freeCamera.pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+    return;
+  }
   if(event.button!==0||event.pointerType==='touch'||overControls(event.target)||mode==='observe'||!canShoot())return;
   mouseFiring=true;
   requestCannonShot();
 });
-window.addEventListener('pointerup',()=>{mouseFiring=false;});
-window.addEventListener('pointercancel',()=>{mouseFiring=false;});
+for(const event of ['pointerup','pointercancel'])window.addEventListener(event,input=>{
+  mouseFiring=false;
+  if(freeCamera.pointer?.id===input.pointerId)freeCamera.pointer=null;
+});
 stage.addEventListener('wheel',event=>{
+  if(inFreeCamera()&&!event.ctrlKey&&!overControls(event.target)){
+    event.preventDefault();
+    freeCamera.speed=clamp(freeCamera.speed*Math.exp(-Math.sign(event.deltaY)*.18),24,2000);
+    return;
+  }
   if(!mouseAim||event.ctrlKey||event.deltaY===0)return;
   event.preventDefault();
   const amount=event.deltaMode===0?clamp(Math.abs(event.deltaY)*.00065,.008,.15):.075;
@@ -1418,7 +1558,8 @@ function surfaceHeight(point,details){
     }
   }
   for(const unit of groundCells.get(groundCellKey(x,z))??[]){
-    if(Math.abs(x-unit.p[0])>unit.width*.5||Math.abs(z-unit.p[2])>unit.depth*.5)continue;
+    const dx=x-unit.p[0],dz=z-unit.p[2],c=Math.cos(unit.heading),s=Math.sin(unit.heading);
+    if(Math.abs(dx*c+dz*s)>unit.width*.5||Math.abs(dz*c-dx*s)>unit.depth*.5)continue;
     const top=unit.p[1]+unit.height*(groundState[unit.id].hp>0?1:.23);
     if(top>height){height=top;kind='object';unitId=unit.id;}
   }
@@ -1530,9 +1671,11 @@ function launchWave(){
   arena.nextWaveAt=null;
   setToast(`Волна ${arena.wave+1} · дронов: ${n} · G — карта`);
 }
-function targetInfo(){
+const targetKey=target=>target?.drone??(target?.boat?'boat:'+target.boat.id:target?.unit?'unit:'+target.unit.id:null);
+let displayedTarget=null;
+function targetInfo(selected=null){
   const forward=scale(jetAxes(yaw,pitch,roll)[2],-1);
-  let closest=null,lock=null;
+  let closest=null,lock=null,previous=null;
   const candidates=arena.drones.filter(drone=>drone.charge>0).map(drone=>({drone,p:drone.p,velocity:drone.v}));
   for(const boat of waterTraffic){
     if(!boat.sunk&&!fleet[boat.id].sinking)candidates.push({boat,p:add(boat.p,[0,4.7,0]),velocity:boat.velocity});
@@ -1546,10 +1689,11 @@ function targetInfo(){
     const lead=leadDirection(pos,target.p,target.velocity,roundSpeed);
     const aim=dot(forward,lead);
     const info={...target,range,aim,lead};
+    if(selected!==null&&targetKey(info)===selected)previous=info;
     if((target.drone||mode==='free'||(aim>.94&&range<2300))&&(!closest||range<closest.range))closest=info;
     if(range<cannonRange&&aim>.992&&(!lock||aim>lock.aim))lock=info;
   }
-  return {closest,lock,forward};
+  return {closest,lock,forward,previous};
 }
 function cannonMuzzle([right,up,back]){
   return add(add(add(pos,scale(right,2.25)),scale(up,-.12)),scale(back,-1.9));
@@ -1960,10 +2104,21 @@ function simulate(dt){
     }
   }
 }
-function drawMap(){
+function mapProjection(){
   const w=mapCanvas.width,h=mapCanvas.height;
   const centerX=wideMap?(world.west+world.east)*.5:pos[0],centerZ=wideMap?(world.north+world.south)*.5:pos[2];
   const unit=wideMap?Math.min((w-24)/(world.east-world.west),(h-18)/(world.south-world.north)):combatMode()?.044:.046;
+  return {w,h,centerX,centerZ,unit};
+}
+function jumpFreeCamera(px,py){
+  if(!wideMap||!inFreeCamera())return;
+  const {w,h,centerX,centerZ,unit}=mapProjection();
+  const x=clamp(centerX+(px-.5)*w/unit,world.west,world.east);
+  const z=clamp(centerZ+(py-.5)*h/unit,world.north,world.south);
+  freeCamera.p=[x,Math.max(460,surfaceHeight([x,0,z])+125,freeCamera.p?.[1]??0),z];
+}
+function drawMap(){
+  const {w,h,centerX,centerZ,unit}=mapProjection();
   const point=p=>[w*.5+(p[0]-centerX)*unit,h*.5+(p[2]-centerZ)*unit];
   map.clearRect(0,0,w,h);
   map.strokeStyle='#72918c2b';map.lineWidth=1;
@@ -2029,6 +2184,13 @@ function drawMap(){
   const [pilotX,pilotY]=point(pos);
   map.save();map.translate(clamp(pilotX,8,w-8),clamp(pilotY,8,h-8));map.rotate(yaw);
   map.beginPath();map.moveTo(0,-10);map.lineTo(7,8);map.lineTo(0,4);map.lineTo(-7,8);map.closePath();map.fillStyle='#ffe3ad';map.fill();map.restore();
+  if(inFreeCamera()&&freeCamera.p){
+    const [x,y]=point(freeCamera.p);
+    if(x>6&&x<w-6&&y>6&&y<h-6){
+      map.strokeStyle='#aeeafe';map.lineWidth=2;
+      map.strokeRect(x-4,y-4,8,8);
+    }
+  }
   map.font='18px system-ui';map.fillStyle='#d2e5d9';map.fillText('С',w-27,27);
 }
 function toggleMap(){
@@ -2037,6 +2199,15 @@ function toggleMap(){
   $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';
   $('map-toggle').setAttribute('aria-pressed',wideMap);
   drawMap();
+}
+let markerViewport=[canvas.clientWidth,canvas.clientHeight];
+function placeMarker(marker,x,y){
+  const left=(x*markerViewport[0]*.01).toFixed(2),top=(y*markerViewport[1]*.01).toFixed(2);
+  marker.style.transform=`translate3d(${left}px,${top}px,0) translate(-50%,-50%)`;
+  marker.hidden=false;
+}
+function markerText(marker,label){
+  if(marker.textContent!==label)marker.textContent=label;
 }
 function markMissile(missile){
   const marker=$('missile-marker');
@@ -2047,32 +2218,61 @@ function markMissile(missile){
   const x=horizontal/(Math.max(1,depth)*lens[0]),y=vertical/(Math.max(1,depth)*lens[1]);
   const distance=Math.round(length(sub(missile.p,pos))/10)*10+' м';
   if(depth>3&&Math.abs(x)<.83&&Math.abs(y)<.72){
-    marker.style.left=(50+x*50)+'%';
-    marker.style.top=clamp(50-y*50-4,15,84)+'%';
-    marker.textContent=distance;
+    placeMarker(marker,clamp(50+x*50,11,89),clamp(50-y*50-4,15,84));
+    markerText(marker,distance);
   }else if(depth<=3&&Math.abs(horizontal)<Math.abs(depth)*.70){
-    marker.style.left='50%';
-    marker.style.top='79%';
-    marker.textContent='Сзади · '+distance;
+    placeMarker(marker,50,79);
+    markerText(marker,'Сзади · '+distance);
   }else{
     const top=depth>3&&Math.abs(x)<.83;
-    marker.style.left=top?'50%':horizontal<0?'12%':'88%';
-    marker.style.top=top?(vertical>0?'15%':'79%'):'53%';
-    marker.textContent=(top?(vertical>0?'↑ ':'↓ '):horizontal<0?'← ':'→ ')+distance;
+    placeMarker(marker,clamp(50+x*50,11,89),depth>3?clamp(50-y*50-4,15,84):53);
+    markerText(marker,(top?(vertical>0?'↑ ':'↓ '):horizontal<0?'← ':'→ ')+distance);
   }
 }
 function markLead(target,locked){
   const marker=$('lead-marker');
-  marker.hidden=true;
-  if(!started||paused||!target||target.range>cannonRange||target.aim<.88)return;
+  if(!started||paused||!target||target.range>cannonRange||target.aim<.88){marker.hidden=true;return;}
   const delta=sub(add(pos,scale(target.lead,target.range)),camera.eye),depth=dot(delta,camera.forward);
-  if(depth<5)return;
+  if(depth<5){marker.hidden=true;return;}
   const x=dot(delta,camera.right)/(depth*lens[0]),y=dot(delta,camera.up)/(depth*lens[1]);
-  if(Math.abs(x)>.82||Math.abs(y)>.74)return;
-  marker.style.left=(50+50*x)+'%';
-  marker.style.top=(50-50*y)+'%';
+  if(Math.abs(x)>.82||Math.abs(y)>.74){marker.hidden=true;return;}
+  placeMarker(marker,50+50*x,50-50*y);
   marker.classList.toggle('locked',Boolean(locked));
-  marker.hidden=false;
+}
+function liveDisplayTarget(){
+  if(!displayedTarget)return null;
+  const {drone,boat,unit}=displayedTarget;
+  if((drone&&(drone.charge<=0||!arena.drones.includes(drone)))||
+    (unit&&groundState[unit.id].hp<=0)||(boat&&fleet[boat.id].sinking))return null;
+  const currentBoat=boat?waterTraffic[boat.id]:null;
+  const p=drone?.p??(currentBoat?add(currentBoat.p,[0,4.7,0]):displayedTarget.p);
+  const range=length(sub(p,pos));
+  const lead=leadDirection(pos,p,drone?.v??currentBoat?.velocity??[0,0,0],roundSpeed);
+  const aim=dot(scale(jetAxes(yaw,pitch,roll)[2],-1),lead);
+  return {p,range,aim,lead};
+}
+function formatTargetRange(range){
+  return range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range/10)*10+' м';
+}
+function updateMarkers(){
+  markerViewport=[canvas.clientWidth,canvas.clientHeight];
+  markMissile(arena.missiles.find(item=>item.hostile&&!item.decoy));
+  const active=liveDisplayTarget(),marker=$('marker');
+  const locked=Boolean(active&&active.aim>.992&&active.range<cannonRange);
+  markLead(active,locked);
+  if(!started||paused||!active||(inFreeCamera()&&length(sub(active.p,camera.eye))>quality.range)){
+    marker.hidden=true;
+    return;
+  }
+  const delta=sub(active.p,camera.eye),depth=dot(delta,camera.forward);
+  const x=dot(delta,camera.right)/(Math.max(5,depth)*lens[0]),y=dot(delta,camera.up)/(Math.max(5,depth)*lens[1]);
+  const lift=clamp(30/(Math.max(5,depth)*lens[1])*.5,.029,.17);
+  const label=formatTargetRange(active.range);
+  const vertical=depth>5&&Math.abs(x)<.65;
+  const off=depth<=5||Math.abs(x)>=.83||Math.abs(y)>=.77;
+  placeMarker(marker,clamp(50+x*50,12,88),depth>5?clamp(50-y*50-lift*100,15,84):58);
+  markerText(marker,(off?(vertical?(y>0?'↑ ':'↓ '):x<0?'← ':'→ '):'')+label);
+  marker.classList.toggle('locked',locked);
 }
 function updateHud(){
   $('speed').textContent=Math.round(speed*3.6);
@@ -2081,7 +2281,9 @@ function updateHud(){
   const intercept=combatMode(),observing=mode==='observe';
   $('count').textContent=intercept?`Волна ${arena.wave+1} / ${waveSizes.length}`:'Свободно';
   $('observer-caption').hidden=!observing||paused;
-  if(observing)$('observer-caption').textContent=(arena.finished?'Автопилот завершил вылет':'Автопилот · '+observerViews[observerCamera])+' · C — ракурс';
+  if(observing)markerText($('observer-caption'),inFreeCamera()?
+    'Свободная камера · перетаскивание, WASD, Q/E · колесо — скорость · C — ракурс':
+    (arena.finished?'Автопилот завершил вылет':'Автопилот · '+observerViews[observerCamera])+' · C — ракурс');
   $('shield').hidden=!intercept;
   $('shield-meter').value=arena.shield;
   $('shield-value').textContent=arena.shield+'%';
@@ -2094,48 +2296,26 @@ function updateHud(){
     observing?'Автопилот уклоняется':'Ракета близко · X — ловушки':'';
   threat.hidden=!missile||paused;
   if(threat.textContent!==warning)threat.textContent=warning;
-  markMissile(missile);
   $('damage').style.opacity=clamp(1-(clock-arena.hitAt)*2,0,1)*.65;
   $('roll-progress').textContent=progress.rollDone?'Выполнено':Math.floor(progress.roll/TAU*100)+'%';
   $('loop-progress').textContent=progress.loopDone?'Выполнено':Math.floor(progress.loop/TAU*100)+'%';
-  const {closest,lock}=targetInfo();
-  const active=lock||closest;
-  markLead(active,lock);
-  const marker=$('marker');
-  marker.hidden=true;
+  const {closest,lock,previous}=targetInfo(targetKey(displayedTarget));
+  const next=lock||closest;
+  const keep=previous&&next&&(lock?previous.aim>.991&&lock.aim-previous.aim<.004:
+    previous.range<next.range*1.18+75);
+  const active=displayedTarget=keep?previous:next;
   if(active){
-    const delta=sub(active.p,camera.eye), z=dot(delta,camera.forward);
     const {range}=active;
-    const label=range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range)+' м';
+    const label=formatTargetRange(range);
     $('objective').textContent=active.unit?(active.unit.battery?'Батарея ПВО':active.unit.town):
       active.boat?'Катер · корпус '+Math.round(fleet[active.boat.id].hull/8*100)+'%':`Дронов в воздухе: ${arena.drones.length}`;
     $('distance').textContent=active.drone&&active.drone.chargeUntil!==null?'Дрон готовится стрелять':lock?'Цель в прицеле · '+label:
       range<cannonRange?(observing?'Автопилот наводится':'Веди прицел к жёлтой метке'):(active.boat?'До катера ':active.unit?'До цели ':'До дрона ')+label;
-    if(started){
-      const depth=Math.max(z,5);
-      const x=dot(delta,camera.right)/(depth*lens[0]),y=dot(delta,camera.up)/(depth*lens[1]);
-      if(z>5&&Math.abs(x)<.83&&Math.abs(y)<.77){
-        const lift=clamp(30/(depth*lens[1])*.5,.029,.17);
-        marker.style.left=(x*.5+.5)*100+'%';
-        marker.style.top=clamp(.5-y*.5-lift,.15,.84)*100+'%';
-        marker.textContent=label;
-      }else{
-        const side=dot(delta,camera.right);
-        const above=dot(delta,camera.up)>0;
-        const vertical=z>0&&Math.abs(x)<.65;
-        marker.style.left=vertical?'50%':side<0?'12%':'88%';
-        marker.style.top=vertical?(above?'22%':'75%'):'58%';
-        marker.textContent=(vertical?(above?'↑ ':'↓ '):(side<0?'← ':'→ '))+label;
-      }
-      marker.classList.toggle('locked',Boolean(lock));
-      marker.hidden=paused;
-    }
   }else{
     $('objective').textContent=!intercept?'Свободный полёт':arena.finished?'Архипелаг в безопасности':started?'Следующая волна':'Перехват дронов';
     $('distance').textContent=!intercept?'Лети куда захочешь':arena.finished?(observing?'Следующий вылет начнётся сам':'R · сыграть ещё раз'):started?'Щит частично восстановится':'Пробел или клик · пушка';
   }
   if(clock>toastUntil)$('toast').hidden=true;
-  drawMap();
 }
 
 function chime(freq){
@@ -2284,6 +2464,9 @@ function setMode(value){
   $('intercept').setAttribute('aria-pressed',mode==='intercept');
   $('free').setAttribute('aria-pressed',mode==='free');
   $('observe').setAttribute('aria-pressed',mode==='observe');
+  $('observer-free').hidden=mode!=='observe';
+  stage.classList.toggle('free-view',inFreeCamera());
+  freeCamera.pointer=null;
   $('touch').hidden=mode==='observe'||!started||paused;
   $('touch-decoy').hidden=!combatMode();
   $('mouse').hidden=mode==='observe';
@@ -2299,8 +2482,7 @@ function setMode(value){
 }
 function changeCamera(){
   if(mode==='observe'){
-    observerCamera=(observerCamera+1)%observerViews.length;
-    camera=null;
+    selectObserverView((observerCamera+1)%observerViews.length);
     return;
   }
   cameraMode=(cameraMode+1)%3;
@@ -2308,10 +2490,16 @@ function changeCamera(){
   setToast(['Камера · сзади','Камера · у крыла','Камера · от первого лица'][cameraMode]);
 }
 const flightKeys=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight','ControlLeft','ControlRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Equal','Minus','NumpadAdd','NumpadSubtract']);
+const freeKeys=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown']);
 const isSpace=event=>event.code==='Space'||event.key===' ';
 window.addEventListener('keydown',event=>{
   if(event.metaKey||event.altKey||(event.ctrlKey&&!['ControlLeft','ControlRight'].includes(event.code)&&!started))return;
   if(event.code==='Tab')return;
+  if(inFreeCamera()&&freeKeys.has(event.code)&&!event.ctrlKey){
+    event.preventDefault();
+    held.add(event.code);
+    return;
+  }
   if(impact&&!paused)return;
   if(mode!=='observe'&&isSpace(event)&&canShoot()){
     event.preventDefault();
@@ -2343,7 +2531,7 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('keyup',event=>held.delete(isSpace(event)?'Space':event.code));
 window.addEventListener('blur',()=>{
-  held.clear();touches.clear();mouseFiring=false;arena.queuedShotUntil=-1;setMouseAim(null);
+  held.clear();touches.clear();freeCamera.pointer=null;mouseFiring=false;arena.queuedShotUntil=-1;setMouseAim(null);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)pause(true);});
 for(const button of $('touch').querySelectorAll('[data-key]')){
@@ -2364,6 +2552,12 @@ $('time').addEventListener('click',advanceTime);
 $('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
 $('map-toggle').addEventListener('click',toggleMap);
+mapCanvas.addEventListener('click',event=>{
+  if(!wideMap||!inFreeCamera())return;
+  const rect=mapCanvas.getBoundingClientRect();
+  jumpFreeCamera((event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height);
+  stage.focus({preventScroll:true});
+});
 $('view').addEventListener('click',changeCamera);
 $('pause-button').addEventListener('click',()=>pause(!paused));
 $('resume').addEventListener('click',()=>pause(false));
@@ -2371,6 +2565,23 @@ $('reset').addEventListener('click',()=>{resetFlight(true);pause(false);});
 $('intercept').addEventListener('click',()=>setMode('intercept'));
 $('free').addEventListener('click',()=>setMode('free'));
 $('observe').addEventListener('click',()=>setMode('observe'));
+$('observer-free').addEventListener('click',()=>{
+  selectObserverView(inFreeCamera()?0:4);
+  stage.focus({preventScroll:true});
+});
+function setQuality(index){
+  qualityIndex=index;
+  quality=qualityOptions[index];
+  renderScale=1;
+  $('quality-label').textContent=quality.label;
+  $('quality').setAttribute('aria-label','Графика: '+quality.label);
+  try{window.localStorage?.setItem('lyra-graphics',String(index));}catch{}
+}
+try{
+  const saved=Number(window.localStorage?.getItem('lyra-graphics'));
+  if(Number.isInteger(saved)&&qualityOptions[saved])setQuality(saved);
+}catch{}
+$('quality').addEventListener('click',()=>setQuality((qualityIndex+1)%qualityOptions.length));
 if(!stage.requestFullscreen||document.fullscreenEnabled===false)$('full').hidden=true;
 async function toggleFullscreen(){
   if($('full').hidden)return;
@@ -2409,7 +2620,7 @@ canvas.addEventListener('webglcontextlost',event=>{
 if(gl){
   try{
     graphics=initializeGraphics();
-    let previous=performance.now(),hudTime=-Infinity;
+    let previous=performance.now(),hudTime=-Infinity,mapTime=-Infinity;
     const frame=now=>{
       if(error)return;
       const elapsed=clamp((now-previous)/1000,0,.3);
@@ -2417,7 +2628,7 @@ if(gl){
       previous=now;
       if(!impact||paused)updateTime(elapsed);
       frameAverage=mix(frameAverage,Math.min(elapsed,.12),.075);
-      if(now>qualityTime){
+      if(qualityIndex===0&&now>qualityTime){
         if(frameAverage>.029)renderScale=Math.max(.55,renderScale-.10);
         else if(frameAverage<.020)renderScale=Math.min(1,renderScale+.05);
         qualityTime=now+850;
@@ -2442,7 +2653,8 @@ if(gl){
         }
       }
       const axes=jetAxes(yaw,pitch,roll);
-      if(impact)impactView();
+      if(inFreeCamera())viewFreeCamera(dt);
+      else if(impact)impactView();
       else if(mode==='observe')viewObserver(axes,dt);
       else view(axes,paused?0:dt);
       render(axes);
@@ -2450,6 +2662,11 @@ if(gl){
         updateHud();
         hudTime=now;
       }
+      if(now-mapTime>125){
+        drawMap();
+        mapTime=now;
+      }
+      updateMarkers();
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
