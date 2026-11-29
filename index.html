@@ -118,10 +118,10 @@ const rgba = (hex,alpha=1) => [16,8,0].map(n => ((hex >> n)&255)/255).concat(alp
 
 const spawn = [0,285,1190];
 const islands = [
-  [-1180,-510,1280,720,475], [1190,-1380,710,570,307],
-  [1850,-2880,970,790,420], [-1120,-2860,1040,810,472],
-  [170,-3990,585,415,269], [-1570,-5070,780,695,347],
-  [1340,-5170,1090,760,369], [-2870,-1840,960,780,390],
+  [-1180,-510,1280,720,475,'cliffs'], [1190,-1380,710,570,307,'harbor'],
+  [1850,-2880,970,790,545,'volcano'], [-1120,-2860,1040,810,472],
+  [330,-2490,545,410,30,'atoll'], [-1570,-5070,780,695,347],
+  [1340,-5170,1090,760,369,'mesa'], [-2870,-1840,960,780,390],
   [-2560,-6120,1370,1000,465], [2410,-7030,1680,990,545],
   [390,-8170,1140,720,398], [-2460,1640,1230,745,349]
 ];
@@ -130,6 +130,8 @@ const roundSpeed=1220;
 const cruiseSpeed=176;
 const impactContact=.32;
 const impactLength=1.65;
+const missileImpactLength=2.75;
+const missileImpactContact=.72;
 const flareChance=.60;
 const dayLength=180;
 const timePresets=[
@@ -234,14 +236,16 @@ void main(){
     vec3 refl=reflect(ray,n);
     float fresnel=pow(1.-max(0.,-dot(n,ray)),3.);
     float glint=max(0.,dot(refl,uSun));
-    float coast=0.;
+    float coast=0.,lagoon=0.;
     for(int i=0;i<12;i++){
       vec4 island=uIslands[i];
       vec2 q=(p-island.xy)/island.zw;
       float wobble=sin(q.x*8.+q.y*6.)*.066+sin(q.y*13.-q.x*5.)*.034;
       coast=max(coast,1.-smoothstep(.86,1.21,length(q)+wobble));
+      if(i==4)lagoon=1.-smoothstep(.48,.93,length(q)+wobble);
     }
     vec3 sea=mix(vec3(.055,.255,.304),vec3(.15,.50,.46),coast);
+    sea=mix(sea,vec3(.16,.66,.58),lagoon*.82);
     float swell=sin(p.y*.021+p.x*.005+sin(p.x*.013)*1.5+uTime*.71);
     float detail=noise(p*.079+uTime*.04);
     sea+=vec3(.09,.15,.147)*(a*.15+b*.12+swell*.16+(detail-.5)*.45*fine);
@@ -372,13 +376,33 @@ function buildJet(lights=[]){
   return out;
 }
 function islandHeight(x,z,island){
-  const [cx,cz,rx,rz,height]=island;
+  const [cx,cz,rx,rz,height,profile]=island;
   const u=(x-cx)/rx,v=(z-cz)/rz;
+  if(Math.abs(u)>1.12||Math.abs(v)>1.12)return -6;
   const r=Math.hypot(u,v)+Math.sin(u*8+v*6)*.066+Math.sin(v*13-u*5)*.034;
   const slope=Math.max(1-r,0);
+  if(profile==='atoll'){
+    const band=smooth(.45,.66,r)*(1-smooth(.78,1.04,r));
+    const passage=smooth(.08,.23,Math.abs(v));
+    return height*band*(.66+.25*Math.sin(u*12+v*6)+.09*Math.cos(v*21))*(u>0?passage:1)-6;
+  }
+  if(profile==='volcano'){
+    const cone=Math.pow(slope,1.62),crater=1-.76*(1-smooth(.07,.30,r));
+    return height*cone*crater*(1+.11*Math.sin(Math.atan2(v,u)*7+r*8)*smooth(.16,.65,r))-5;
+  }
   const peaks=.58+.20*Math.sin(u*8+v*3)+.14*Math.cos(v*13-u*2)+.13*Math.cos(u*14+v*7);
   const ridge=Math.max(0,1-Math.abs(v*.85-u*.39+.13));
-  return height * Math.pow(slope,.90) * (peaks+ridge*.56) - 4.5;
+  const ordinary=height*Math.pow(slope,.90)*(peaks+ridge*.56)-4.5;
+  if(profile==='harbor'){
+    const bay=Math.hypot((u+.80)/.72,(v+.02)/.49);
+    return mix(-9,ordinary,smooth(.49,1.06,bay));
+  }
+  if(profile==='cliffs')return ordinary+105*smooth(.04,.15,slope)*(1-smooth(.22,.48,slope))*smooth(.4,.87,u);
+  if(profile==='mesa'){
+    const cap=height*(.49+.10*Math.sin(u*7+v*4));
+    return mix(ordinary,cap,smooth(.16,.53,slope));
+  }
+  return ordinary;
 }
 function buildTerrain(){
   const out=[];
@@ -386,7 +410,7 @@ function buildTerrain(){
   const sand=rgba(0xb8a986), shore=rgba(0xd1b897), moss=rgba(0x59765a);
   const basalt=rgba(0x515c55), summit=rgba(0x82887a);
   for(const island of islands){
-    const [cx,cz,rx,rz,height]=island;
+    const [cx,cz,rx,rz,height,profile]=island;
     const vertices=Array.from({length:steps+1},(_,j)=>Array.from({length:steps+1},(_,i)=>{
       const x=cx+rx*1.11*(i*2/steps-1),z=cz+rz*1.11*(j*2/steps-1);
       const y=islandHeight(x,z,island);
@@ -397,10 +421,12 @@ function buildTerrain(){
       if(Math.max(a[1],b[1],c[1])<0)return;
       const n=norm(cross(sub(b,a),sub(c,a)));
       const shade=.92+.12*(.5+.5*Math.sin(a[0]*.084+b[2]*.067));
-      const grass=blend(moss,basalt,1-smooth(.48,.91,n[1]));
+      const rock=profile==='volcano'?rgba(0x685447):basalt;
+      const green=profile==='volcano'?rgba(0x7a6855):profile==='atoll'?rgba(0x719767):moss;
+      const grass=blend(green,rock,1-smooth(.48,.91,n[1]));
       const peak=blend(grass,summit,smooth(height*.44,height*.88,y)*.61);
       const beach=blend(shore,sand,smooth(0,15,y));
-      const color=blend(beach,peak,smooth(12,37,y)).map((v,i)=>i===3?1:v*shade);
+      const color=blend(beach,peak,profile==='atoll'?smooth(3,15,y):smooth(12,37,y)).map((v,i)=>i===3?1:v*shade);
       triangle(out,a,b,c,color,n);
     }
     for(let j=0;j<steps;j++)for(let i=0;i<steps;i++){
@@ -409,6 +435,55 @@ function buildTerrain(){
       face(c,b,d);
     }
   }
+  return out;
+}
+const landmarks=[
+  {name:'Маяк',x:-440,z:-535},
+  {name:'Бухта',x:1050,z:-1391},
+  {name:'Атолл',x:330,z:-2490},
+  {name:'Вулкан',x:1850,z:-2880}
+];
+function buildLandmarks(lights){
+  const out=[];
+  const stone=rgba(0xddd2b8),red=rgba(0x9a4941),iron=rgba(0x47565a),wood=rgba(0x9e7961);
+  function box(x,y,z,w,h,d,color){
+    const a=[x-w*.5,y,z-d*.5],b=[x+w*.5,y,z-d*.5],c=[x+w*.5,y,z+d*.5],e=[x-w*.5,y,z+d*.5];
+    const top=p=>add(p,[0,h,0]);
+    for(const [p,q] of [[b,a],[c,b],[e,c],[a,e]])quad(out,p,q,top(q),top(p),color);
+    quad(out,top(e),top(c),top(b),top(a),color);
+  }
+  function tower(mesh,x,y,z,r1,r2,h,color){
+    const at=(a,r,level)=>[x+Math.cos(a)*r,y+level,z+Math.sin(a)*r];
+    for(let i=0;i<16;i++){
+      const a=i*TAU/16,b=(i+1)*TAU/16;
+      quad(mesh,at(b,r1,0),at(a,r1,0),at(a,r2,h),at(b,r2,h),color);
+      triangle(mesh,[x,y+h,z],at(b,r2,h),at(a,r2,h),color);
+    }
+  }
+  const beacon=landmarks[0],floor=islandHeight(beacon.x,beacon.z,islands[0]);
+  box(beacon.x,floor-5,beacon.z,35,8,34,iron);
+  tower(out,beacon.x,floor,beacon.z,12,9,19,stone);
+  tower(out,beacon.x,floor+19,beacon.z,9,8,11,red);
+  tower(out,beacon.x,floor+30,beacon.z,8,7,15,stone);
+  tower(out,beacon.x,floor+43,beacon.z,11,11,3,iron);
+  tower(lights,beacon.x,floor+46,beacon.z,7,7,8,rgba(0xffd396));
+  tower(out,beacon.x,floor+54,beacon.z,11,.5,10,red);
+  const dockZ=landmarks[1].z;
+  let dockX=620;
+  while(dockX<1340&&islandHeight(dockX,dockZ,islands[1])<3)dockX+=5;
+  box(dockX-89,4,dockZ,188,5,30,wood);
+  for(let i=0;i<6;i++)for(const side of [-1,1]){
+    box(dockX-i*31,0,dockZ+side*13,4,12,4,iron);
+  }
+  const shedX=dockX+23,shedZ=dockZ+28,shedY=islandHeight(shedX,shedZ,islands[1]);
+  box(shedX,shedY-4,shedZ,51,23,45,stone);
+  box(shedX,shedY+18,shedZ,57,6,50,red);
+  for(const [i,color] of [0xb4674a,0x577f87,0xd0a470].entries()){
+    box(dockX-31-i*29,9,dockZ+7,22,8,10,rgba(color));
+  }
+  box(dockX-105,.8,dockZ-29,68,6,16,iron);
+  box(dockX-110,6,dockZ-29,34,5,13,stone);
+  box(dockX-119,10,dockZ-29,14,5,11,red);
   return out;
 }
 function buildDrone(lights){
@@ -515,8 +590,8 @@ let impact=null;
 let renderScale=1,frameAverage=1/60,qualityTime=0;
 
 function createArena(){
-  return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],flareBursts:[],sparks:[],
-    nextWaveAt:null,nextRoundAt:0,queuedShotUntil:-1,nextLaunchAt:0,nextDecoyAt:0,flareVolley:0,shot:0,
+  return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],
+    nextWaveAt:null,nextRoundAt:0,queuedShotUntil:-1,nextLaunchAt:0,nextFlareAt:0,flareVolley:0,flarePair:0,shot:0,
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false};
 }
 
@@ -525,15 +600,16 @@ function initializeGraphics(){
   const screen=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  const lights=[], droneLights=[], jet=buildJet(lights);
+  const lights=[], droneLights=[], landmarkLights=[], jet=buildJet(lights);
   return {
-    sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
+    sky,mesh,screen,terrain:buffer(buildTerrain()),landmarks:buffer(buildLandmarks(landmarkLights)),landmarkLights:buffer(landmarkLights),
+    jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
     round:buffer(buildBolt(0xe5c9a1,.53,19)), tracer:buffer(buildBolt(0xffdfaa,.71,30)),
     enemyTracer:buffer(buildBolt(0xffa071,.72,24)),
     missile:buffer(buildMissile()), missileFire:buffer(buildBolt(0xff8d50,2.5,23)),
     spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xffab62,2.1,4,true)),
-    glare:buffer(buildGlare(0xff753d)), whiteGlare:buffer(buildGlare(0xffe5ba)),
+    glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),
     exhaust:gl.createBuffer()
   };
 }
@@ -559,13 +635,29 @@ function view(axes,dt,snap=false){
 function localVector(vector,axes){
   return add(add(scale(axes[0],vector[0]),scale(axes[1],vector[1])),scale(axes[2],vector[2]));
 }
+function replayProjectile(progress){
+  const missile=impact.kind==='missile';
+  const p=add(impact.point,scale(impact.direction,-mix(missile?148:78,0,progress)));
+  return missile?add(p,scale(impact.axes[1],Math.sin(progress*Math.PI)*4.5)):p;
+}
 function impactView(){
   const t=impact.elapsed;
-  const swing=smooth(impactContact,impactLength,t);
-  const eye=add(impact.jet,localVector([impact.side*(40+swing*10),11+swing*6,29-swing*14],impact.axes));
-  const lead=26*(1-smooth(0,impactContact,t));
-  const look=add(add(impact.jet,localVector([0,-2*swing,-5*swing],impact.axes)),scale(impact.direction,-lead));
-  const forward=norm(sub(look,eye)),right=norm(cross(forward,impact.axes[1]));
+  const swing=smooth(impact.contact,impact.duration,t);
+  const shake=Math.max(0,1-Math.abs(t-impact.contact-.10)/.29)*.85;
+  let eye=add(impact.jet,localVector([impact.side*(42+swing*17),11+swing*8+Math.sin(t*91)*shake,28-swing*12],impact.axes));
+  const lead=26*(1-smooth(0,impact.contact,t));
+  let look=add(add(impact.jet,localVector([0,-4*swing,-6*swing],impact.axes)),scale(impact.direction,-lead));
+  if(impact.kind==='missile'&&t<impact.contact){
+    const rocket=replayProjectile(clamp(t/impact.contact,0,1));
+    const close=add(add(rocket,scale(impact.direction,-20)),localVector([impact.side*11,7,0],impact.axes));
+    const wide=smooth(.24,.66,t);
+    eye=blend(close,eye,wide);
+    look=blend(add(rocket,scale(impact.direction,13)),look,wide);
+  }
+  eye[1]=Math.max(eye[1],clearance(eye,11));
+  const forward=norm(sub(look,eye));
+  const side=norm(cross(forward,impact.axes[1]));
+  const right=length(side)>.1?side:impact.axes[0];
   camera={eye,forward,right,up:cross(right,forward),offsetFromJet:sub(eye,impact.jet)};
 }
 function setCameraUniforms(u){
@@ -657,6 +749,7 @@ function renderEffects(){
     renderGlare(graphics.whiteGlare,tail,radius*.45,.85);
   }
   for(const decoy of arena.decoys){
+    if(dot(sub(decoy.p,camera.eye),camera.forward)<2)continue;
     const intensity=Math.min(1,decoy.life*1.65)*(.78+.2*Math.sin(decoy.life*41));
     renderTrail([{position:decoy.p,born:clock},...decoy.trail],.38,[1,.48,.20],.36,.85,intensity*.77);
     renderGlare(graphics.glare,decoy.p,3.4,intensity);
@@ -697,7 +790,7 @@ function renderAirflow(){
   }
 }
 function renderWreck(){
-  const t=impact.elapsed-impactContact;
+  const t=impact.elapsed-impact.contact;
   graphics.wreck.forEach(({center,data},i)=>{
     const side=i===0?-1:i===1?1:0;
     const position=add(impact.jet,localVector(add(center,[t*side*19,t*(i===2?4:2)-t*t*13,t*(i===2?12:-5-i*3)]),impact.axes));
@@ -706,32 +799,50 @@ function renderWreck(){
   });
 }
 function renderImpactEffects(){
-  const t=impact.elapsed-impactContact;
+  const t=impact.elapsed-impact.contact, missile=impact.kind==='missile';
   if(t<0){
-    const progress=smooth(0,impactContact,impact.elapsed);
-    const p=add(impact.point,scale(impact.direction,-mix(impact.kind==='missile'?94:78,0,progress)));
+    const progress=clamp(impact.elapsed/impact.contact,0,1);
+    const p=replayProjectile(progress);
     const axes=directionAxes(impact.direction);
-    draw(impact.kind==='missile'?graphics.missile:graphics.enemyTracer,p,axes,1);
-    if(impact.kind==='missile'){
+    draw(missile?graphics.missile:graphics.enemyTracer,p,axes,1);
+    if(missile){
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+      gl.depthMask(false);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       const tail=add(p,scale(axes[2],8));
+      const wake=Array.from({length:13},(_,i)=>({
+        position:add(replayProjectile(progress-i*.029),scale(axes[2],8)),born:clock-i*.047
+      }));
+      renderTrail(wake,.7,[.87,.76,.68],.83,3.2,.73);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
       draw(graphics.missileFire,tail,axes,1);
-      renderGlare(graphics.glare,tail,6.4,.86);
+      renderGlare(graphics.glare,tail,8.1,.92);
+      renderGlare(graphics.whiteGlare,tail,3.9,.87);
+      gl.depthMask(true);
     }
     return;
   }
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
   gl.depthMask(false);
+  if(missile){
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    for(let i=0;i<11;i++){
+      const a=i*2.39996,r=5+t*(6+i%4*5);
+      const center=add(impact.point,localVector([Math.cos(a)*r,Math.sin(a)*r+t*7,6+i*2+t*11],impact.axes));
+      renderGlare(graphics.blastSmoke,center,5+t*13,smooth(0,.32,t)*Math.max(0,.52-t*.20));
+    }
+  }
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
   const flash=Math.exp(-t*6.7);
-  renderGlare(graphics.glare,impact.point,9+t*36,flash);
-  renderGlare(graphics.whiteGlare,impact.point,4+t*15,flash);
-  for(let i=0;i<22;i++){
+  renderGlare(graphics.glare,impact.point,(missile?15:9)+t*36,flash);
+  renderGlare(graphics.whiteGlare,impact.point,(missile?8:4)+t*15,flash);
+  for(let i=0;i<(missile?36:22);i++){
     const a=i*2.39996,spread=15+(i%6)*8;
     const v=localVector([Math.cos(a)*spread,Math.sin(a)*spread,13-(i%9)*4],impact.axes);
     const p=add(add(impact.point,scale(v,t)),[0,-t*t*13,0]);
-    draw(graphics.spark,p,directionAxes(v),1,Math.max(0,1-t*(.82+i%4*.12)));
+    const opacity=Math.max(0,1-t*((missile?.51:.82)+i%4*.12));
+    draw(graphics.spark,p,directionAxes(v),1,opacity);
+    if(missile&&i%5===0)renderGlare(graphics.glare,p,2.5+t*.8,opacity*.52);
   }
   gl.depthMask(true);
 }
@@ -756,7 +867,9 @@ function render(axes){
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(mesh.handle);setCameraUniforms(mesh.u);
   draw(terrain,[0,0,0],identity);
-  if(impact&&impact.elapsed>=impactContact){
+  draw(graphics.landmarks,[0,0,0],identity);
+  draw(graphics.landmarkLights,[0,0,0],identity,1);
+  if(impact&&impact.elapsed>=impact.contact){
     renderWreck();
   }else if(impact||cameraMode!==2){
     draw(jet,pos,axes);
@@ -954,11 +1067,11 @@ function launchMissile(p,forward){
   chime(233);
 }
 function deployDecoys(){
-  if(!started||paused||impact||mode!=='intercept'||arena.finished||clock<arena.nextDecoyAt)return;
+  if(!started||paused||impact||mode!=='intercept'||arena.finished)return;
   arena.flareVolley++;
-  arena.nextDecoyAt=clock+1.3;
+  arena.flarePair=0;
+  arena.nextFlareAt=clock+.10;
   releaseFlarePair(0);
-  arena.flareBursts=[{at:clock+.075,pair:1},{at:clock+.15,pair:2}];
   setToast('Тепловые ловушки выпущены');
 }
 function releaseFlarePair(pair){
@@ -974,16 +1087,18 @@ function beginImpact(projectile,kind){
   const axes=jetAxes(yaw,pitch,roll),offset=sub(projectile.p,pos);
   const point=add(pos,scale(offset,Math.min(1,6/Math.max(length(offset),1))));
   const direction=length(projectile.v)>.1?norm(projectile.v):scale(axes[2],-1);
-  impact={elapsed:0,jet:pos.slice(),axes,point,direction,kind,side:dot(direction,axes[0])>0?-1:1};
+  const missile=kind==='missile';
+  impact={elapsed:0,jet:pos.slice(),axes,point,direction,kind,side:dot(direction,axes[0])>0?-1:1,
+    contact:missile?missileImpactContact:impactContact,duration:missile?missileImpactLength:impactLength};
   held.clear();touches.clear();mouseFiring=false;setMouseAim(null);
   $('toast').hidden=true;
   stage.classList.toggle('impact-active',true);
 }
 function advanceImpact(dt){
   const old=impact.elapsed;
-  impact.elapsed=Math.min(impactLength,impact.elapsed+dt);
-  if(old<impactContact&&impact.elapsed>=impactContact)playCombatSound(true);
-  if(impact.elapsed>=impactLength&&!paused){
+  impact.elapsed=Math.min(impact.duration,impact.elapsed+dt);
+  if(old<impact.contact&&impact.elapsed>=impact.contact)playCombatSound(true);
+  if(impact.elapsed>=impact.duration&&!paused){
     stage.classList.toggle('impact-active',false);
     pause(true);
   }
@@ -1016,7 +1131,11 @@ function tryFlare(missile,heading,random=Math.random){
   }else setToast('Ракета продолжает преследование');
 }
 function stepMissiles(dt,previous){
-  while(arena.flareBursts[0]?.at<=clock)releaseFlarePair(arena.flareBursts.shift().pair);
+  if(pressed('KeyX')&&arena.flareVolley>0&&clock>=arena.nextFlareAt){
+    arena.flarePair=(arena.flarePair+1)%3;
+    releaseFlarePair(arena.flarePair);
+    arena.nextFlareAt+=.10;
+  }
   arena.decoys=arena.decoys.filter(decoy=>{
     recordTrail(decoy,decoy.p,.38,.033);
     decoy.p=add(decoy.p,scale(decoy.v,dt));
@@ -1099,7 +1218,6 @@ function stepArena(dt,forward,previous){
     arena.rounds=arena.rounds.filter(round=>!round.hostile);
     arena.missiles=[];
     arena.decoys=[];
-    arena.flareBursts=[];
     if(arena.wave+1===waveSizes.length){
       arena.finished=true;
       arena.rounds=[];
@@ -1166,7 +1284,7 @@ function drawMap(){
   for(let y=((h*.5-centerZ*unit)%interval+interval)%interval;y<h;y+=interval){
     map.beginPath();map.moveTo(0,y);map.lineTo(w,y);map.stroke();
   }
-  for(const [x,z,rx,rz] of islands){
+  for(const [x,z,rx,rz,,profile] of islands){
     const [px,py]=point([x,0,z]);
     map.beginPath();
     for(let i=0;i<=42;i++){
@@ -1174,8 +1292,20 @@ function drawMap(){
       const vx=px+Math.cos(a)*rx*unit*irregular,vy=py+Math.sin(a)*rz*unit*irregular;
       if(i===0)map.moveTo(vx,vy);else map.lineTo(vx,vy);
     }
-    map.fillStyle='#496457';map.fill();
+    map.fillStyle=profile==='volcano'?'#745a50':profile==='atoll'?'#869370':'#496457';map.fill();
     map.strokeStyle='#80907b';map.stroke();
+    if(profile==='atoll'){
+      map.beginPath();map.ellipse(px,py,rx*unit*.52,rz*unit*.52,0,0,TAU);
+      map.fillStyle='#367776';map.fill();
+    }
+  }
+  map.font='15px system-ui';
+  for(const mark of landmarks){
+    const [x,y]=point([mark.x,0,mark.z]);
+    if(x<8||x>w-63||y<17||y>h-10)continue;
+    map.fillStyle='#c9e8dd';
+    map.fillRect(x-2,y-2,4,4);
+    map.fillText(mark.name,x+6,y+4);
   }
   for(const drone of arena.drones){
     const [x,y]=point(drone.p),px=clamp(x,8,w-8),py=clamp(y,8,h-8);
@@ -1225,7 +1355,7 @@ function updateHud(){
   $('shield-value').textContent=arena.shield+'%';
   $('combat-row').hidden=!intercept;
   $('cannon').textContent=arena.jammed?'Пушка остывает':arena.heat>.10?'Нагрев '+Math.round(arena.heat*100)+'%':'Пушка готова';
-  $('decoy-count').textContent=clock<arena.nextDecoyAt?'ЛТЦ · пауза':'ЛТЦ ∞';
+  $('decoy-count').textContent='ЛТЦ ∞';
   const threat=$('threat'), missile=arena.missiles.find(item=>!item.decoy);
   const warning=missile?length(sub(missile.p,pos))>460?'Ракета приближается':'Ракета близко · X — ловушки':'';
   threat.hidden=!missile||paused;
@@ -1379,7 +1509,7 @@ function start(){
 }
 function pause(value){
   if(!started||error)return;
-  if(impact&&impact.elapsed<impactLength)return;
+  if(impact&&impact.elapsed<impact.duration)return;
   if(!value&&arena.shield===0)return;
   paused=value;
   $('pause').hidden=!value;$('touch').hidden=value;
@@ -1445,7 +1575,12 @@ window.addEventListener('keydown',event=>{
     case 'KeyC': if(!error&&!event.ctrlKey)changeCamera();break;
     case 'KeyM': if(!error&&!event.ctrlKey)toggleMouse();break;
     case 'KeyF': if(!event.ctrlKey)toggleFullscreen();break;
-    case 'KeyX': if(!event.ctrlKey)deployDecoys();break;
+    case 'KeyX':
+      if(!event.ctrlKey&&canShoot()){
+        held.add('KeyX');
+        deployDecoys();
+      }
+      break;
     case 'KeyP': if(!event.ctrlKey)pause(!paused);break;
     case 'Escape': if(!document.fullscreenElement)pause(!paused);break;
     case 'KeyR': if(started&&(!paused||arena.shield===0)&&!event.ctrlKey){resetFlight();pause(false);}break;
