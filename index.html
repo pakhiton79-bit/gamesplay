@@ -2397,7 +2397,7 @@ function tryFlare(missile,heading,random=Math.random){
   });
   if(!candidate)return;
   missile.attempted.add(candidate.volley);
-  if(random()<(missile.source==='ground'?.32:flareChance)){
+  if(random()<(missile.source==='ground'?.36:flareChance)){
     missile.decoy=candidate;
     setToast('Ракета ушла на тепловую ловушку');
   }else setToast('Ракета продолжает преследование');
@@ -2438,7 +2438,7 @@ function stepMissiles(dt,previous){
     const objective=missile.hostile?(missile.decoy?.p??(sam?predicted:aircraftPosition)):target;
     const want=objective?norm(sub(objective,before)):heading;
     recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
-    const velocity=sam?Math.min(760,length(missile.v)+dt*155):length(missile.v);
+    const velocity=sam?Math.min(720,length(missile.v)+dt*155):length(missile.v);
     missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:sam?3.35:missile.hostile?2.15:1.72)))),velocity);
     missile.p=add(before,scale(missile.v,dt));
     missile.life-=dt;
@@ -2456,10 +2456,10 @@ function stepMissiles(dt,previous){
       if(missile.decoy.life<=0||contacts(before,end,objective,objective,31)){burst(objective,true);return false;}
     }else if(arena.fighters.some(fighter=>{
       if(fighter.hp<=0||!contacts(before,end,fighter.previous,surface?blend(fighter.previous,fighter.p,surface.t):fighter.p,sam?31:22))return false;
-      damageFighter(fighter,sam?78:45);burst(missile.p,true);return true;
+      damageFighter(fighter,sam?72:45);burst(missile.p,true);return true;
     })){return false;
     }else if(contacts(before,end,previous,surface?blend(previous,pos,surface.t):pos,sam?31:22)){
-      damagePlayer(sam?78:45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
+      damagePlayer(sam?72:45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
     }
     if(surface){projectileImpact(surface,true);return false;}
     return missile.life>0;
