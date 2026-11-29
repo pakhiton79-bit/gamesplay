@@ -32,6 +32,7 @@
 .flow{pointer-events:none;z-index:1}.combat-row{display:flex;justify-content:space-between;gap:6px;color:#e7dccc;font-size:12px;margin:5px 0}.threat{position:absolute;left:50%;top:25%;transform:translateX(-50%);padding:6px 10px;border:1px solid #ffb293;border-radius:7px;background:#572321eb;color:#ffe7d3;font-weight:700;font-size:13px;white-space:nowrap}.marker.locked{border-color:#f4d494;background:#372b1ce8;color:#fff0ce}
 .missile-marker{position:absolute;z-index:1;display:flex;align-items:center;gap:8px;transform:translate(-50%,-50%);padding:3px 6px;background:#351913ed;border:1px solid #ffac81;border-radius:4px;color:#ffefda;font-size:12px;font-weight:650;white-space:nowrap;text-shadow:0 1px 3px #29110d}.missile-marker::before{content:"";width:6px;height:6px;border:1px solid #ffaf7f;transform:rotate(45deg)}
 .flare-reflection{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 0% 88%,#ffb35f82 0%,transparent 23%),radial-gradient(ellipse at 100% 88%,#ffb35f82 0%,transparent 23%);pointer-events:none}
+.stage.impact-active :is(.top,.hud,.controls,.touch){visibility:hidden}
 @media(max-height:540px){.panel .stunts{display:none}.compass{display:none}.intro{bottom:60px}.intro h1{font-size:40px}.intro p{margin-bottom:9px}.map{display:none}}
 @media(max-width:700px){.top{top:max(8px,env(safe-area-inset-top))}.telemetry,.panel{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.keys .keybar{display:flex}.controls{bottom:max(8px,env(safe-area-inset-bottom))}.toast{bottom:132px}.intro{bottom:57px}.touch{bottom:53px}}
 @media(max-width:355px){.brand small{display:none}.brand strong{font-size:13px}.mark{display:none}.controls .mode{padding-inline:7px}}
@@ -63,7 +64,7 @@
         <div class="maphead">Радар <span id="count">Волна 1 / 3</span></div>
         <canvas id="map" class="map" width="440" height="226" aria-label="Карта, сверху север"></canvas>
         <div class="shield" id="shield"><label for="shield-meter">Щит</label><meter id="shield-meter" min="0" max="100" low="30" high="65" optimum="100" value="100">100</meter><span id="shield-value">100%</span></div>
-        <div class="combat-row" id="combat-row"><span id="cannon">Пушка готова</span><span id="decoy-count">ЛТЦ ×5</span></div>
+        <div class="combat-row" id="combat-row"><span id="cannon">Пушка готова</span><span id="decoy-count">ЛТЦ ∞</span></div>
         <div class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><strong id="objective">Перехват дронов</strong><small id="distance">Пробел или клик · пушка</small></div></div>
         <div class="stunts"><div class="stunt"><span>Бочка</span><span id="roll-progress">0%</span></div><div class="stunt"><span>Мёртвая петля</span><span id="loop-progress">0%</span></div></div>
       </aside>
@@ -127,6 +128,9 @@ const islands = [
 const waveSizes=[2,3,4];
 const roundSpeed=1220;
 const cruiseSpeed=176;
+const impactContact=.32;
+const impactLength=1.65;
+const flareChance=.60;
 const dayLength=180;
 const timePresets=[
   {phase:.045,label:'Рассвет',icon:'M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2'},
@@ -454,6 +458,20 @@ function buildMissile(){
   }
   return out;
 }
+function buildWreck(jet,lights){
+  const centers=[[-5,0,1],[5,0,1],[0,0,5],[0,0,-5],[0,0,0]];
+  const sections=centers.map(center=>({center,mesh:[]}));
+  const all=jet.concat(lights);
+  for(let i=0;i<all.length;i+=30){
+    const x=(all[i]+all[i+10]+all[i+20])/3,z=(all[i+2]+all[i+12]+all[i+22])/3;
+    const part=sections[x<-2.8?0:x>2.8?1:z>2.8?2:z<-3.1?3:4];
+    for(let j=0;j<30;j+=10){
+      const vertex=all.slice(i+j,i+j+10);
+      part.mesh.push(...sub(vertex.slice(0,3),part.center),...vertex.slice(3));
+    }
+  }
+  return sections.map(({center,mesh})=>({center,data:buffer(mesh)}));
+}
 function buildGlare(color){
   const out=[],hue=rgba(color);
   for(let i=0;i<18;i++){
@@ -493,11 +511,12 @@ let phase=timePresets[2].phase, light=lightAt(phase), timeShift, periodShown=-1;
 let mouseEnabled=true, mouseAim=null;
 let mouseFiring=false;
 let arena=createArena();
+let impact=null;
 let renderScale=1,frameAverage=1/60,qualityTime=0;
 
 function createArena(){
   return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],flareBursts:[],sparks:[],
-    nextWaveAt:null,nextRoundAt:0,nextLaunchAt:0,nextDecoyAt:0,decoyStock:5,shot:0,
+    nextWaveAt:null,nextRoundAt:0,nextLaunchAt:0,nextDecoyAt:0,flareVolley:0,shot:0,
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false};
 }
 
@@ -506,9 +525,9 @@ function initializeGraphics(){
   const screen=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  const lights=[], droneLights=[];
+  const lights=[], droneLights=[], jet=buildJet(lights);
   return {
-    sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(buildJet(lights)),jetLights:buffer(lights),
+    sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
     tracer:buffer(buildBolt(0xffdfa8,.40,23)), enemyTracer:buffer(buildBolt(0xff9b61,.65,19)),
     missile:buffer(buildMissile()), missileFire:buffer(buildBolt(0xff8d50,2.5,23)),
@@ -535,6 +554,18 @@ function view(axes,dt,snap=false){
   const reference=norm(blend(levelRight,axes[0],cameraMode===2?.89:.16));
   const up=norm(cross(reference,direction));
   camera={eye,offsetFromJet,forward:direction,up,right:norm(cross(direction,up))};
+}
+function localVector(vector,axes){
+  return add(add(scale(axes[0],vector[0]),scale(axes[1],vector[1])),scale(axes[2],vector[2]));
+}
+function impactView(){
+  const t=impact.elapsed;
+  const swing=smooth(impactContact,impactLength,t);
+  const eye=add(impact.jet,localVector([impact.side*(40+swing*10),11+swing*6,29-swing*14],impact.axes));
+  const lead=26*(1-smooth(0,impactContact,t));
+  const look=add(add(impact.jet,localVector([0,-2*swing,-5*swing],impact.axes)),scale(impact.direction,-lead));
+  const forward=norm(sub(look,eye)),right=norm(cross(forward,impact.axes[1]));
+  camera={eye,forward,right,up:cross(right,forward),offsetFromJet:sub(eye,impact.jet)};
 }
 function setCameraUniforms(u){
   gl.uniform3fv(u.uCam,camera.eye);
@@ -660,11 +691,50 @@ function renderAirflow(){
     flowContext.stroke();
   }
 }
+function renderWreck(){
+  const t=impact.elapsed-impactContact;
+  graphics.wreck.forEach(({center,data},i)=>{
+    const side=i===0?-1:i===1?1:0;
+    const position=add(impact.jet,localVector(add(center,[t*side*19,t*(i===2?4:2)-t*t*13,t*(i===2?12:-5-i*3)]),impact.axes));
+    const tumble=jetAxes(t*(.65+i*.3),t*(side*.65-.47),t*(side*3.15+(i-2)*.27));
+    draw(data,position,tumble.map(axis=>localVector(axis,impact.axes)));
+  });
+}
+function renderImpactEffects(){
+  const t=impact.elapsed-impactContact;
+  if(t<0){
+    const progress=smooth(0,impactContact,impact.elapsed);
+    const p=add(impact.point,scale(impact.direction,-mix(impact.kind==='missile'?94:78,0,progress)));
+    const axes=directionAxes(impact.direction);
+    draw(impact.kind==='missile'?graphics.missile:graphics.enemyTracer,p,axes,1);
+    if(impact.kind==='missile'){
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+      const tail=add(p,scale(axes[2],8));
+      draw(graphics.missileFire,tail,axes,1);
+      renderGlare(graphics.glare,tail,6.4,.86);
+    }
+    return;
+  }
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+  gl.depthMask(false);
+  const flash=Math.exp(-t*6.7);
+  renderGlare(graphics.glare,impact.point,9+t*36,flash);
+  renderGlare(graphics.whiteGlare,impact.point,4+t*15,flash);
+  for(let i=0;i<22;i++){
+    const a=i*2.39996,spread=15+(i%6)*8;
+    const v=localVector([Math.cos(a)*spread,Math.sin(a)*spread,13-(i%9)*4],impact.axes);
+    const p=add(add(impact.point,scale(v,t)),[0,-t*t*13,0]);
+    draw(graphics.spark,p,directionAxes(v),1,Math.max(0,1-t*(.82+i%4*.12)));
+  }
+  gl.depthMask(true);
+}
 function render(axes){
   const dpr=Math.min(devicePixelRatio||1,1.65,1550/canvas.clientWidth)*renderScale;
   const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
-  lens[1]=(width/height<.95?.69:.57)+smooth(125,292,speed)*.13;
+  lens[1]=(width/height<.95?.69:.57)+(impact?0:smooth(125,292,speed)*.13);
   lens[0]=lens[1]*width/height;
   const {sky,screen,mesh,terrain,jet}=graphics;
   gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -681,7 +751,9 @@ function render(axes){
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(mesh.handle);setCameraUniforms(mesh.u);
   draw(terrain,[0,0,0],identity);
-  if(cameraMode!==2){
+  if(impact&&impact.elapsed>=impactContact){
+    renderWreck();
+  }else if(impact||cameraMode!==2){
     draw(jet,pos,axes);
     draw(graphics.jetLights,pos,axes,1);
   }
@@ -690,8 +762,13 @@ function render(axes){
     draw(graphics.drone,drone.p,droneAxes);
     draw(graphics.droneLights,drone.p,droneAxes,1);
   }
-  renderEffects();
-  renderAirflow();
+  if(impact){
+    renderImpactEffects();
+    flowContext.clearRect(0,0,flowCanvas.width,flowCanvas.height);
+  }else{
+    renderEffects();
+    renderAirflow();
+  }
 }
 function setToast(text){
   $('toast').textContent=text;
@@ -794,7 +871,7 @@ function cannonMuzzle([right,up,back]){
   return add(add(add(pos,scale(right,2.25)),scale(up,-.12)),scale(back,-1.9));
 }
 function fireCannon(){
-  if(!started||paused||mode!=='intercept'||arena.finished||arena.jammed||clock<arena.nextRoundAt)return;
+  if(!started||paused||impact||mode!=='intercept'||arena.finished||arena.jammed||clock<arena.nextRoundAt)return;
   const {lock,forward}=targetInfo();
   const target=lock?.drone;
   const axes=jetAxes(yaw,pitch,roll),[right,up]=axes,shot=arena.shot++;
@@ -806,7 +883,7 @@ function fireCannon(){
   arena.heat=clamp(arena.heat+.065,0,1);
   arena.jammed=arena.heat>=1;
   arena.muzzleUntil=clock+.035;
-  cannonSound();
+  playCombatSound();
 }
 function leadDirection(origin,target,velocity,travelSpeed){
   const delta=sub(target,origin);
@@ -858,14 +935,13 @@ function stepDrone(drone,dt,forward){
   drone.nextShotAt=clock+1.7-arena.wave*.23;
 }
 function launchMissile(p,forward){
-  arena.missiles.push({p,v:scale(forward,335+arena.wave*22),life:5.6,nextTrailAt:clock,trail:[],decoy:null});
+  arena.missiles.push({p,v:scale(forward,335+arena.wave*22),life:5.6,nextTrailAt:clock,trail:[],decoy:null,attempted:new Set()});
   arena.nextLaunchAt=clock+8.7-arena.wave*.9;
   chime(233);
 }
 function deployDecoys(){
-  if(!started||paused||mode!=='intercept'||arena.finished||clock<arena.nextDecoyAt)return;
-  if(!arena.decoyStock){setToast('Тепловые ловушки закончились');return;}
-  arena.decoyStock--;
+  if(!started||paused||impact||mode!=='intercept'||arena.finished||clock<arena.nextDecoyAt)return;
+  arena.flareVolley++;
   arena.nextDecoyAt=clock+1.3;
   releaseFlarePair(0);
   arena.flareBursts=[{at:clock+.075,pair:1},{at:clock+.15,pair:2}];
@@ -877,20 +953,53 @@ function releaseFlarePair(pair){
   for(const side of [-1,1]){
     const p=add(add(add(pos,scale(right,side*6.4)),scale(up,-.75)),scale(back,1.5));
     const v=add(add(scale(right,side*(34+pair*8)),scale(up,-11-pair*8)),scale(back,22+pair*10-speed*.96));
-    arena.decoys.push({p,v,life:2.05,nextTrailAt:clock,trail:[]});
+    arena.decoys.push({p,v,life:2.05,nextTrailAt:clock,trail:[],volley:arena.flareVolley});
   }
 }
-function damagePlayer(amount,message){
-  if(clock-arena.hitAt<.30)return;
+function beginImpact(projectile,kind){
+  const axes=jetAxes(yaw,pitch,roll),offset=sub(projectile.p,pos);
+  const point=add(pos,scale(offset,Math.min(1,6/Math.max(length(offset),1))));
+  const direction=length(projectile.v)>.1?norm(projectile.v):scale(axes[2],-1);
+  impact={elapsed:0,jet:pos.slice(),axes,point,direction,kind,side:dot(direction,axes[0])>0?-1:1};
+  held.clear();touches.clear();mouseFiring=false;setMouseAim(null);
+  $('toast').hidden=true;
+  stage.classList.toggle('impact-active',true);
+}
+function advanceImpact(dt){
+  const old=impact.elapsed;
+  impact.elapsed=Math.min(impactLength,impact.elapsed+dt);
+  if(old<impactContact&&impact.elapsed>=impactContact)playCombatSound(true);
+  if(impact.elapsed>=impactLength&&!paused){
+    stage.classList.toggle('impact-active',false);
+    pause(true);
+  }
+}
+function damagePlayer(amount,message,projectile,kind){
+  if(impact||clock-arena.hitAt<.30)return;
   arena.shield=Math.max(0,arena.shield-amount);
   arena.hitAt=clock;
-  setToast(message);
+  if(arena.shield===0)beginImpact(projectile,kind);
+  else setToast(message);
 }
 function recordTrail(object,point,lifetime,interval){
   if(clock<object.nextTrailAt)return;
   object.trail.unshift({position:point,born:clock});
   while(object.trail.at(-1)&&clock-object.trail.at(-1).born>lifetime)object.trail.pop();
   object.nextTrailAt=clock+interval;
+}
+function tryFlare(missile,heading,random=Math.random){
+  if(missile.decoy||length(sub(pos,missile.p))>=460)return;
+  const candidate=arena.decoys.find(decoy=>{
+    if(missile.attempted.has(decoy.volley))return false;
+    const delta=sub(decoy.p,missile.p),distance=length(delta);
+    return distance<460&&dot(heading,scale(delta,1/Math.max(1,distance)))>.25;
+  });
+  if(!candidate)return;
+  missile.attempted.add(candidate.volley);
+  if(random()<flareChance){
+    missile.decoy=candidate;
+    setToast('Ракета ушла на тепловую ловушку');
+  }else setToast('Ракета продолжает преследование');
 }
 function stepMissiles(dt,previous){
   while(arena.flareBursts[0]?.at<=clock)releaseFlarePair(arena.flareBursts.shift().pair);
@@ -903,14 +1012,7 @@ function stepMissiles(dt,previous){
   });
   arena.missiles=arena.missiles.filter(missile=>{
     const before=missile.p, heading=norm(missile.v);
-    const dist=length(sub(pos,before));
-    if(!missile.decoy&&dist<460){
-      missile.decoy=arena.decoys.find(decoy=>{
-        const delta=sub(decoy.p,before),d=length(delta);
-        return d<460&&dot(heading,scale(delta,1/Math.max(1,d)))>.25;
-      })??null;
-      if(missile.decoy)setToast('Ракета ушла на тепловую ловушку');
-    }
+    tryFlare(missile,heading);
     const objective=missile.decoy?.p??pos;
     const want=norm(sub(objective,before));
     recordTrail(missile,add(before,scale(heading,-8)),1.25,.041);
@@ -920,7 +1022,7 @@ function stepMissiles(dt,previous){
     if(missile.decoy){
       if(missile.decoy.life<=0||contacts(before,missile.p,objective,objective,31)){burst(objective,true);return false;}
     }else if(contacts(before,missile.p,previous,pos,22)){
-      damagePlayer(45,'Попадание ракеты по щиту');burst(missile.p,true);return false;
+      damagePlayer(45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
     }
     return missile.life>0&&missile.p[1]>clearance(missile.p,0);
   });
@@ -946,7 +1048,6 @@ function stepArena(dt,forward,previous){
   if(arena.nextWaveAt!==null&&clock>=arena.nextWaveAt){
     arena.wave++;
     arena.shield=Math.min(100,arena.shield+22);
-    arena.decoyStock=Math.min(5,arena.decoyStock+1);
     launchWave();
   }
   const firing=mouseFiring||pressed('Space');
@@ -955,14 +1056,16 @@ function stepArena(dt,forward,previous){
   for(const drone of arena.drones)stepDrone(drone,dt,forward);
   if(firing)fireCannon();
   stepMissiles(dt,previous);
+  if(impact)return;
   const remaining=[];
   for(const round of arena.rounds){
     const from=round.p;
     round.p=add(from,scale(round.v,dt));
     round.life-=dt;
     if(round.hostile&&contacts(from,round.p,previous,pos,16)){
-      damagePlayer(15,'Попадание по щиту · смени курс');
+      damagePlayer(15,'Попадание по щиту · смени курс',round,'round');
       burst(round.p,true);
+      if(impact)break;
       continue;
     }
     if(!round.hostile){
@@ -978,9 +1081,7 @@ function stepArena(dt,forward,previous){
   }
   arena.rounds=remaining;
   arena.drones=arena.drones.filter(drone=>drone.charge>0);
-  if(arena.shield===0){
-    pause(true);
-  }else if(!arena.drones.length&&arena.nextWaveAt===null){
+  if(!impact&&!arena.drones.length&&arena.nextWaveAt===null){
     arena.rounds=arena.rounds.filter(round=>!round.hostile);
     arena.missiles=[];
     arena.decoys=[];
@@ -997,6 +1098,7 @@ function stepArena(dt,forward,previous){
   }
 }
 function simulate(dt){
+  if(impact)return;
   const keyboardTurn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
   const lateral=keyboardTurn||(mouseAim?.[0]??0);
   const elevator=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
@@ -1109,9 +1211,9 @@ function updateHud(){
   $('shield-value').textContent=arena.shield+'%';
   $('combat-row').hidden=!intercept;
   $('cannon').textContent=arena.jammed?'Пушка остывает':arena.heat>.10?'Нагрев '+Math.round(arena.heat*100)+'%':'Пушка готова';
-  $('decoy-count').textContent='ЛТЦ ×'+arena.decoyStock;
+  $('decoy-count').textContent=clock<arena.nextDecoyAt?'ЛТЦ · пауза':'ЛТЦ ∞';
   const threat=$('threat'), missile=arena.missiles.find(item=>!item.decoy);
-  const warning=missile?length(sub(missile.p,pos))>460?'Ракета приближается':arena.decoyStock?'Ракета близко · X — ловушки':'Ракета близко · уклоняйся':'';
+  const warning=missile?length(sub(missile.p,pos))>460?'Ракета приближается':'Ракета близко · X — ловушки':'';
   threat.hidden=!missile||paused;
   if(threat.textContent!==warning)threat.textContent=warning;
   markMissile(missile);
@@ -1149,7 +1251,7 @@ function updateHud(){
     }
   }else{
     $('objective').textContent=!intercept?'Свободный полёт':arena.finished?'Архипелаг в безопасности':started?'Следующая волна':'Перехват дронов';
-    $('distance').textContent=!intercept?'Лети куда захочешь':arena.finished?'R · сыграть ещё раз':started?'Щит и ловушки пополняются':'Пробел или клик · пушка';
+    $('distance').textContent=!intercept?'Лети куда захочешь':arena.finished?'R · сыграть ещё раз':started?'Щит частично восстановится':'Пробел или клик · пушка';
   }
   if(clock>toastUntil)$('toast').hidden=true;
   drawMap();
@@ -1166,18 +1268,19 @@ function chime(freq){
     tone.connect(env).connect(master);tone.start(at);tone.stop(at+2.15);
   }
 }
-function cannonSound(){
+function playCombatSound(heavy=false){
   if(!audio?.enabled||audio.context.state!=='running')return;
   const {context,master,noise}=audio,t=context.currentTime;
   const shot=context.createBufferSource(),shape=context.createBiquadFilter(),volume=context.createGain();
   shot.buffer=noise;
   shape.type='lowpass';
-  shape.frequency.setValueAtTime(2450,t);
-  shape.frequency.exponentialRampToValueAtTime(230,t+.065);
-  volume.gain.setValueAtTime(.45,t);
-  volume.gain.exponentialRampToValueAtTime(.001,t+.075);
+  const duration=heavy?.56:.082;
+  shape.frequency.setValueAtTime(heavy?1250:2450,t);
+  shape.frequency.exponentialRampToValueAtTime(heavy?68:230,t+duration*.79);
+  volume.gain.setValueAtTime(heavy?.77:.45,t);
+  volume.gain.exponentialRampToValueAtTime(.001,t+duration*.91);
   shot.connect(shape).connect(volume).connect(master);
-  shot.start(t,.12+(arena.shot%9)*.11,.082);
+  shot.start(t,.12+(arena.shot%9)*.11,duration);
 }
 function createAudio(){
   const Audio=window.AudioContext||window.webkitAudioContext;
@@ -1262,10 +1365,11 @@ function start(){
 }
 function pause(value){
   if(!started||error)return;
+  if(impact&&impact.elapsed<impactLength)return;
   if(!value&&arena.shield===0)return;
   paused=value;
   $('pause').hidden=!value;$('touch').hidden=value;
-  $('pause-title').textContent=arena.shield===0?'Щит разряжен':'Полёт на паузе';
+  $('pause-title').textContent=arena.shield===0?'Самолёт потерян':'Полёт на паузе';
   $('resume').hidden=arena.shield===0;
   $('pause-button').setAttribute('aria-label',value?'Продолжить полёт':'Пауза');
   held.clear();touches.clear();mouseFiring=false;setMouseAim(null);updateAudio(true);
@@ -1278,6 +1382,8 @@ function resetFlight(full=false){
   }
   pos=spawn.slice();yaw=0;pitch=0;
   roll=0;throttle=.5;speed=cruiseSpeed;airDistance=0;trails=[[],[]];
+  impact=null;
+  stage.classList.toggle('impact-active',false);
   arena=createArena();
   if(mode==='intercept'&&started)launchWave();
   mouseFiring=false;
@@ -1291,6 +1397,7 @@ function setMode(value){
   $('free').setAttribute('aria-pressed',mode==='free');
   $('touch-pulse').hidden=mode!=='intercept';
   $('touch-decoy').hidden=mode!=='intercept';
+  if(impact){resetFlight();pause(false);return;}
   arena=createArena();
   mouseFiring=false;
   $('toast').hidden=true;
@@ -1306,6 +1413,7 @@ const flightKeys=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft',
 window.addEventListener('keydown',event=>{
   if(event.metaKey||event.altKey||(event.ctrlKey&&!['ControlLeft','ControlRight'].includes(event.code)&&!started))return;
   if(event.code==='Tab')return;
+  if(impact&&!paused)return;
   const fireKey=event.code==='Space'&&mode==='intercept'&&!document.activeElement?.closest('button,summary');
   if((flightKeys.has(event.code)||fireKey)&&started&&!paused){
     event.preventDefault();
@@ -1392,17 +1500,19 @@ if(gl){
       const elapsed=clamp((now-previous)/1000,0,.3);
       const dt=Math.min(elapsed,.10);
       previous=now;
-      updateTime(elapsed);
+      if(!impact||paused)updateTime(elapsed);
       frameAverage=mix(frameAverage,Math.min(elapsed,.12),.075);
       if(now>qualityTime){
         if(frameAverage>.029)renderScale=Math.max(.55,renderScale-.10);
         else if(frameAverage<.020)renderScale=Math.min(1,renderScale+.05);
         qualityTime=now+850;
       }
-      if(!paused){
+      if(impact&&!paused){
+        advanceImpact(elapsed);
+      }else if(!paused){
         if(started){
           const steps=Math.max(1,Math.ceil(dt*60)),step=dt/steps;
-          for(let i=0;i<steps&&!paused;i++){
+          for(let i=0;i<steps&&!paused&&!impact;i++){
             clock+=step;
             simulate(step);
           }
@@ -1410,7 +1520,8 @@ if(gl){
         updateAudio();
       }
       const axes=jetAxes(yaw,pitch,roll);
-      view(axes,paused?0:dt);
+      if(impact)impactView();
+      else view(axes,paused?0:dt);
       render(axes);
       if(now-hudTime>50){
         updateHud();
