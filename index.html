@@ -105,7 +105,7 @@
           <p>Перетаскивай установки мышью. Колесо приближает карту под курсором, правая кнопка перемещает её.</p>
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
-          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 4 км.</p>
+          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 3 км.</p>
           <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3>
             <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
             <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
@@ -201,7 +201,7 @@ const islands = [
 ];
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[8,12,16];
-const samRange=4000;
+const samRange=3000;
 const safeEntryMargin=2400,enemyStartDistance=6500;
 const roundSpeed=1220;
 const cannonRange=7000;
@@ -2149,19 +2149,24 @@ function targetName(target){
 let displayedTarget=null;
 function targetInfo(selected=null){
   const forward=scale(jetAxes(yaw,pitch,roll)[2],-1);
-  let closest=null,lock=null,previous=null;
+  let closest=null,lock=null,previous=null,aimed=null,aimedScore=Infinity;
   const candidates=arena.drones.filter(drone=>drone.charge>0).map(drone=>({drone,p:drone.p,velocity:drone.v}));
   candidates.push(...surfaceTargets(true));
   for(const target of candidates){
     const range=length(sub(target.p,pos));
     const lead=leadDirection(pos,target.p,target.velocity,roundSpeed);
     const aim=dot(forward,lead);
-    const info={...target,range,aim,lead};
+    const focus=dot(forward,norm(sub(target.p,pos)));
+    const info={...target,range,aim,lead,focus};
+    if(range<=cannonRange&&focus>.90){
+      const score=(1-focus)*10000+range*.015;
+      if(score<aimedScore){aimed=info;aimedScore=score;}
+    }
     if(selected!==null&&targetKey(info)===selected)previous=info;
     if((target.drone||mode==='free'||arena.airCleared||(aim>.94&&range<cannonRange))&&(!closest||range<closest.range))closest=info;
     if(range<cannonRange&&aim>(target.drone?.992:.971)&&(!lock||aim>lock.aim))lock=info;
   }
-  return {closest,lock,forward,previous};
+  return {closest,lock,forward,previous,aimed};
 }
 function cannonMuzzle([right,up,back]){
   return add(add(add(pos,scale(right,2.25)),scale(up,-.12)),scale(back,-1.9));
@@ -3114,12 +3119,12 @@ function updateHud(){
   $('damage').style.opacity=clamp(1-(clock-arena.hitAt)*2,0,1)*.65;
   $('roll-progress').textContent=progress.rollDone?'Выполнено':Math.floor(progress.roll/TAU*100)+'%';
   $('loop-progress').textContent=progress.loopDone?'Выполнено':Math.floor(progress.loop/TAU*100)+'%';
-  const {closest,lock,previous}=targetInfo(targetKey(displayedTarget));
-  const next=lock||closest||(intercept&&arena.airCleared?surfaceTargets().reduce((best,item)=>{
+  const {closest,lock,previous,aimed}=targetInfo(targetKey(displayedTarget));
+  const next=aimed||lock||closest||(intercept&&arena.airCleared?surfaceTargets().reduce((best,item)=>{
     const range=length(sub(item.p,pos));
     return !best||range<best.range?{...item,range,aim:0}:best;
   },null):null);
-  const keep=previous&&next&&(lock?previous.aim>.991&&lock.aim-previous.aim<.004:
+  const keep=previous&&next&&previous.range<=cannonRange&&previous.focus>.94&&previous.focus>=next.focus-.008&&(lock?previous.aim>.991&&lock.aim-previous.aim<.004:
     previous.range<next.range*1.18+75);
   const watch=observing&&observerCamera===1&&!missileCamera?observationTarget():null;
   const viewed=watch?{...watch,range:length(sub(watch.p,pos)),aim:0}:null;
@@ -3127,9 +3132,10 @@ function updateHud(){
   if(active){
     const {range}=active;
     const label=formatTargetRange(range);
+    const activeLocked=range<cannonRange&&active.aim>(active.drone?.992:.971);
     $('objective').textContent=active.fighter?targetName(active):active.asset?active.asset.name:active.unit?(active.unit.battery?'Батарея ПВО':active.unit.town):
       active.boat?'Катер · корпус '+Math.round(fleet[active.boat.id].hull/8*100)+'%':`Дронов в воздухе: ${arena.drones.length}`;
-    $('distance').textContent=active.drone&&active.drone.chargeUntil!==null?'Дрон готовится стрелять':lock?'Цель в прицеле · '+label:
+    $('distance').textContent=active.drone&&active.drone.chargeUntil!==null?'Дрон готовится стрелять':activeLocked?'Цель в прицеле · '+label:
       range<cannonRange?(observing?'Автопилот наводится':'Веди прицел к жёлтой метке'):(active.boat?'До катера ':active.unit?'До цели ':'До дрона ')+label;
   }else{
     $('objective').textContent=!intercept?'Свободный полёт':arena.finished?'Все цели уничтожены':arena.airCleared?'Остались цели на земле и воде':started?'Следующая волна':'Перехват дронов';
