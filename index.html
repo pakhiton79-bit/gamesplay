@@ -117,7 +117,7 @@ const islands = [
   [390,-8170,1140,720,398], [-2460,1640,1230,745,349]
 ];
 const waveSizes=[2,3,4];
-const pulseSpeed=520;
+const pulseSpeed=840;
 const dayLength=180;
 const timePresets=[
   {phase:.045,label:'Рассвет',icon:'M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2'},
@@ -400,19 +400,39 @@ function buildTerrain(){
 }
 function buildDrone(lights){
   const out=[];
-  const hull=rgba(0x9c665d), edge=rgba(0x402e44), bottom=rgba(0x634759);
-  const outline=[[0,0,-16],[-18,0,6],[-13,0,13],[0,0,7],[13,0,13],[18,0,6]];
-  foil(out,outline,[0,3,0],hull,bottom,edge);
-  tube(out,[[0,0,-16,.02,.02],[0,0,-8,4.3,3.6],[0,0,5,4.7,4],[0,0,11,2.6,2.2],[0,0,12,.02,.02]],[edge,hull,bottom,edge]);
+  const hull=rgba(0x6e7788), edge=rgba(0x262d3c), bottom=rgba(0x414956);
+  const graphite=rgba(0x344050), engine=rgba(0x192435);
+  tube(out,[[0,.2,-21,.12,.12],[0,.5,-13,3.1,1.8],[0,.6,-4,6,2.75],[0,.2,7,6.2,2.4],[0,.2,13,2.8,1.35],[0,.2,15,1,.5]],
+    [graphite,hull,hull,graphite,edge],8);
+  tube(lights,[[0,.15,-21.2,.25,.25],[0,.22,-19.3,1.24,.46],[0,.35,-16.2,1.7,.47]], [rgba(0xfff3bd),rgba(0xff825f)],8);
   for(const side of [-1,1]){
-    const x=side*13;
-    tube(lights,[[x,.6,1,.08,.08],[x,.6,4,1.5,1],[x,.6,9,1.3,.8],[x,.6,13,.06,.06]],Array(3).fill(rgba(0xffa976)));
+    const p=(x,y,z)=>[side*x,y,z];
+    const wing=[p(4,0,-11),p(10,0,-5),p(21,-.7,7),p(22,-.7,13),p(16,-.44,10),p(8,-.10,6),p(5,0,9)];
+    foil(out,side<0?wing:wing.reverse(),[0,1.5,0],hull,bottom,edge);
+    const winglet=[p(17,-.12,6.2),p(20,3,11),p(22,2.5,14),p(20,-.35,12.5)];
+    foil(out,side<0?winglet:winglet.reverse(),[.55,0,0],graphite,bottom,edge);
+    const stripe=[p(11,.64,2.5),p(19,.10,7.8),p(20,.07,9.6),p(12,.60,4.05)];
+    quad(lights,...stripe,rgba(0xff8863));
+    tube(out,[[side*6,-.7,-2,1.05,.75],[side*6,-.85,4,2.1,1.6],[side*6,-.85,11,2,1.5],[side*6,-.85,13,1.55,1.1]],
+      [graphite,edge,engine],8);
+    tube(lights,[[side*6,-.85,12.9,1.18,.77],[side*6,-.85,14.25,.80,.54],[side*6,-.85,15.8,.08,.08]],
+      [rgba(0xffa973),rgba(0xff6a51)],8);
   }
   return out;
 }
-function buildPulse(color,size){
+function buildBolt(color,radius,length,halo=false){
   const out=[];
-  tube(out,[[0,0,-17,.01,.01],[0,0,-4,size,size],[0,0,4,size*.8,size*.8],[0,0,15,.01,.01]],Array(3).fill(rgba(color)),8);
+  const rings=[[0,0,-3,.03,.03],[0,0,1,radius,radius],[0,0,length*.55,radius*.56,radius*.56],[0,0,length,.02,.02]];
+  const hue=rgba(color);
+  const point=([,,z,r],a)=>[Math.cos(a)*r,Math.sin(a)*r,z];
+  const alpha=halo?[.04,.34,.14,0]:[.35,1,.67,0];
+  for(let i=0;i<rings.length-1;i++)for(let side=0;side<8;side++){
+    const a=side*TAU/8,b=(side+1)*TAU/8;
+    const start=point(rings[i],a),edge=point(rings[i],b),tail=point(rings[i+1],a),corner=point(rings[i+1],b);
+    for(const [p,t] of [[start,i],[edge,i],[corner,i+1],[start,i],[corner,i+1],[tail,i+1]]){
+      out.push(...p,Math.cos(a),Math.sin(a),0,...hue.slice(0,3),alpha[t]);
+    }
+  }
   return out;
 }
 function buffer(data){
@@ -443,6 +463,7 @@ let phase=timePresets[2].phase, light=lightAt(phase), timeShift, periodShown=-1;
 let mouseEnabled=true, mouseAim=null;
 let mouseFiring=false;
 let arena=createArena();
+let renderScale=1,frameAverage=1/60,qualityTime=0;
 
 function createArena(){
   return {wave:0, shield:100, drones:[], pulses:[], sparks:[], nextWaveAt:null, nextPulseAt:0, hitAt:-10, finished:false};
@@ -457,7 +478,9 @@ function initializeGraphics(){
   return {
     sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(buildJet(lights)),jetLights:buffer(lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
-    friendlyPulse:buffer(buildPulse(0xadffdc,4.3)),enemyPulse:buffer(buildPulse(0xff9c69,6.8)),
+    friendlyPulse:buffer(buildBolt(0xc4fff2,1.12,49)), friendlyHalo:buffer(buildBolt(0x4cf9c8,4.8,64,true)),
+    enemyPulse:buffer(buildBolt(0xffdfaf,1.55,36)), enemyHalo:buffer(buildBolt(0xff673b,5.1,48,true)),
+    spark:buffer(buildBolt(0xfff0c9,1.6,9)), flash:buffer(buildBolt(0xff8854,4.4,18,true)),
     exhaust:gl.createBuffer()
   };
 }
@@ -468,15 +491,16 @@ function view(axes,dt,snap=false){
   const offsets=[[0,7.6,29],[3.8,3.9,18],[0,1.3,-3.9]];
   const offset=offsets[cameraMode];
   const introSide=started?0:Math.sin(clock*.36)*1.6+2.1;
-  const want=add(add(add(pos,scale(levelRight,offset[0]+introSide)),scale(cameraUp,offset[1])),scale(forward,-offset[2]));
+  const want=add(add(scale(levelRight,offset[0]+introSide),scale(cameraUp,offset[1])),scale(forward,-offset[2]));
   const look=add(add(pos,scale(forward,cameraMode===2?76:53)),[0,1.25,0]);
-  const smoothing=snap||!camera?1:1-Math.exp(-dt*(cameraMode===2?18:5.5));
-  const eye=camera?blend(camera.eye,want,smoothing):want;
+  const smoothing=snap||!camera||cameraMode===2?1:1-Math.exp(-dt*18);
+  const offsetFromJet=camera?blend(camera.offsetFromJet,want,smoothing):want;
+  const eye=add(pos,offsetFromJet);
   eye[1]=Math.max(11,eye[1]);
   const direction=norm(sub(look,eye));
   const reference=norm(blend(levelRight,axes[0],cameraMode===2?.89:.16));
   const up=norm(cross(reference,direction));
-  camera={eye,forward:direction,up,right:norm(cross(direction,up))};
+  camera={eye,offsetFromJet,forward:direction,up,right:norm(cross(direction,up))};
 }
 function setCameraUniforms(u){
   gl.uniform3fv(u.uCam,camera.eye);
@@ -527,8 +551,35 @@ function renderExhaust(){
     draw({handle:graphics.exhaust,count:strip.length/10},[0,0,0],identity,1,1,gl.TRIANGLE_STRIP);
   }
 }
+function directionAxes(vector){
+  const forward=norm(vector),right=norm(cross(forward,[0,1,0]));
+  return length(right)>.01?[right,cross(right,forward),scale(forward,-1)]:jetAxes(0,forward[1]>0?Math.PI/2:-Math.PI/2,0);
+}
+function renderEffects(){
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  renderExhaust();
+  for(const pulse of arena.pulses){
+    draw(pulse.hostile?graphics.enemyPulse:graphics.friendlyPulse,pulse.p,directionAxes(pulse.v),1);
+  }
+  for(const spark of arena.sparks){
+    draw(graphics.spark,spark.p,directionAxes(spark.v),1,Math.min(1,spark.life*3.4));
+  }
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+  for(const pulse of arena.pulses){
+    draw(pulse.hostile?graphics.enemyHalo:graphics.friendlyHalo,pulse.p,directionAxes(pulse.v),1);
+  }
+  for(const drone of arena.drones){
+    if(drone.chargeUntil===null)continue;
+    const axes=jetAxes(drone.yaw,drone.pitch,drone.bank);
+    const nose=add(drone.p,scale(axes[2],-27));
+    draw(graphics.flash,nose,axes,1,.5+.45*Math.sin(clock*37));
+  }
+  gl.depthMask(true);
+}
 function render(axes){
-  const dpr=Math.min(devicePixelRatio||1,1.65,1550/canvas.clientWidth);
+  const dpr=Math.min(devicePixelRatio||1,1.65,1550/canvas.clientWidth)*renderScale;
   const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
   lens[1]=width/height<.95?.69:.57;
@@ -557,19 +608,7 @@ function render(axes){
     draw(graphics.drone,drone.p,droneAxes);
     draw(graphics.droneLights,drone.p,droneAxes,1);
   }
-  for(const pulse of arena.pulses){
-    const v=norm(pulse.v), x=norm(cross(v,[0,1,0]));
-    const pulseAxes=length(x)>.01?[x,cross(x,v),scale(v,-1)]:jetAxes(0,v[1]>0?Math.PI/2:-Math.PI/2,0);
-    draw(pulse.hostile?graphics.enemyPulse:graphics.friendlyPulse,pulse.p,pulseAxes,1);
-  }
-  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  for(const spark of arena.sparks){
-    const size=.38+spark.life*.65;
-    const sparkAxes=identity.map(axis=>scale(axis,size));
-    draw(spark.hostile?graphics.enemyPulse:graphics.friendlyPulse,spark.p,sparkAxes,1,spark.life);
-  }
-  renderExhaust();
-  gl.depthMask(true);
+  renderEffects();
 }
 function setToast(text){
   $('toast').textContent=text;
@@ -599,8 +638,8 @@ function setMouseAim(aim){
 }
 const overControls=target=>target.closest('button,.panel,.pause,.keys');
 function cursorAxis(offset){
-  const amount=smooth(.08,.94,Math.abs(offset));
-  return Math.sign(offset)*amount;
+  const travel=clamp((Math.abs(offset)-.028)/.972,0,1);
+  return Math.sign(offset)*Math.pow(travel,.92);
 }
 stage.addEventListener('pointermove',event=>{
   if(!mouseEnabled||!started||paused||error||overControls(event.target)||(event.pointerType!=='mouse'&&event.pointerType!=='pen')){
@@ -609,8 +648,8 @@ stage.addEventListener('pointermove',event=>{
   }
   const rect=stage.getBoundingClientRect();
   setMouseAim([
-    cursorAxis((event.clientX-rect.left-rect.width*.5)/(rect.width*.44)),
-    cursorAxis((rect.top+rect.height*.5-event.clientY)/(rect.height*.42))
+    cursorAxis((event.clientX-rect.left-rect.width*.5)/(rect.width*.32)),
+    cursorAxis((rect.top+rect.height*.5-event.clientY)/(rect.height*.30))
   ]);
 });
 stage.addEventListener('pointerleave',()=>{mouseFiring=false;setMouseAim(null);});
@@ -644,7 +683,10 @@ function launchWave(){
     const side=i-(n-1)*.5;
     const p=add(add(pos,scale(forward,565+i*57)),scale(right,side*154));
     p[1]=Math.max(clearance(p,95),p[1]+Math.sin(i*1.9)*64);
-    return {p,yaw:angle(yaw+Math.PI-side*.19),pitch:0,bank:0,v:[0,0,0],charge:2,phase:i*1.7,nextShotAt:clock+1.55+i*.72};
+    const heading=angle(yaw+Math.PI-side*.09), cruise=116+arena.wave*12+i*3;
+    return {p,previous:p,yaw:heading,pitch:0,bank:0,turnRate:0,cruise,
+      v:[Math.sin(heading)*cruise,0,-Math.cos(heading)*cruise],charge:2,
+      breakUntil:0,breakSide:side<0?1:-1,nextShotAt:clock+.45+i*.34,chargeUntil:null};
   });
   arena.nextWaveAt=null;
   setToast(`Волна ${arena.wave+1} · дронов: ${n}`);
@@ -657,7 +699,7 @@ function targetInfo(){
     const aim=dot(forward,scale(delta,1/Math.max(1,range)));
     const info={drone,range,aim};
     if(!closest||range<closest.range)closest=info;
-    if(range<1080&&aim>.957&&(!lock||aim>lock.aim))lock=info;
+    if(range<1050&&aim>.978&&(!lock||aim>lock.aim))lock=info;
   }
   return {closest,lock,forward};
 }
@@ -666,43 +708,66 @@ function firePulse(){
   const {lock,forward}=targetInfo();
   const target=lock?.drone;
   const p=add(pos,scale(forward,19));
-  const aim=target?norm(sub(add(target.p,scale(target.v,lock.range/(pulseSpeed+85))),p)):forward;
-  arena.pulses.push({p,v:scale(aim,pulseSpeed),life:2.55,hostile:false,target});
-  arena.nextPulseAt=clock+.26;
+  const aim=target?leadDirection(p,target.p,target.v,pulseSpeed):forward;
+  arena.pulses.push({p,v:scale(dot(aim,forward)>.958?aim:forward,pulseSpeed),life:1.55,hostile:false});
+  arena.nextPulseAt=clock+.18;
+}
+function leadDirection(origin,target,velocity,travelSpeed){
+  const delta=sub(target,origin);
+  const range=length(delta);
+  const radial=dot(velocity,scale(delta,1/Math.max(range,1)));
+  const travel=range/Math.max(travelSpeed*.46,travelSpeed-radial);
+  return norm(add(delta,scale(velocity,travel)));
 }
 function stepDrone(drone,dt,forward){
   const toPilot=sub(pos,drone.p),range=length(toPilot);
-  const side=[Math.cos(drone.yaw),0,Math.sin(drone.yaw)];
-  const sway=Math.sin(clock*1.45+drone.phase);
-  const lead=add(add(toPilot,scale(forward,speed*.36)),scale(side,sway*(range<350?170:72)));
-  if(range<170)lead[1]+=140;
+  const pilotVelocity=scale(forward,speed);
+  const nose=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-1);
+  if(range<175&&clock>=drone.breakUntil&&dot(nose,norm(toPilot))>.18){
+    drone.breakUntil=clock+2.5;
+    drone.chargeUntil=null;
+  }
+  const breaking=clock<drone.breakUntil;
+  const lead=add(toPilot,scale(pilotVelocity,Math.min(.53,range/600)));
   const turn=angle(Math.atan2(lead[0],-lead[2])-drone.yaw);
-  drone.yaw=angle(drone.yaw+clamp(turn,-dt*.96,dt*.96));
-  drone.bank=mix(drone.bank,-clamp(turn,-.83,.83),dt*4);
-  const climb=clamp(Math.atan2(lead[1],Math.hypot(lead[0],lead[2])),-.42,.49);
-  drone.pitch=mix(drone.pitch,climb,dt*2);
-  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-(107+arena.wave*13));
+  const wantRate=breaking?drone.breakSide*.74:clamp(turn*2.5,-1.04,1.04);
+  drone.turnRate=mix(drone.turnRate,wantRate,1-Math.exp(-dt*6));
+  drone.yaw=angle(drone.yaw+drone.turnRate*dt);
+  drone.bank=mix(drone.bank,-drone.turnRate*.81,1-Math.exp(-dt*8));
+  const aboveTerrain=clearance(add(drone.p,scale(nose,190)),82)-drone.p[1];
+  const climb=breaking?.14+drone.breakSide*.045:clamp(Math.atan2(lead[1],Math.hypot(lead[0],lead[2])),-.35,.43);
+  drone.pitch=mix(drone.pitch,Math.max(climb,clamp(aboveTerrain/200,-.5,.55)),1-Math.exp(-dt*3.5));
+  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-drone.cruise*(breaking?1.1:1));
+  drone.previous=drone.p;
   drone.p=add(drone.p,scale(drone.v,dt));
-  drone.p[1]=Math.max(drone.p[1],clearance(drone.p,60));
-  if(clock<drone.nextShotAt||range<140||range>900)return;
-  const approach=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-1);
-  if(dot(approach,norm(toPilot))<.67)return;
-  const aim=norm(add(toPilot,scale(forward,speed*range/390)));
-  arena.pulses.push({p:add(drone.p,scale(aim,21)),v:scale(aim,252+arena.wave*12),life:4.3,hostile:true});
-  drone.nextShotAt=clock+2.65-arena.wave*.30;
+  drone.p[1]=Math.max(drone.p[1],clearance(drone.p,48));
+  const pulseSpeed=320+arena.wave*12;
+  const muzzle=add(drone.p,scale(nose,24));
+  const aim=leadDirection(muzzle,pos,pilotVelocity,pulseSpeed);
+  if(breaking||range<195||range>880||dot(nose,aim)<.94){
+    drone.chargeUntil=null;
+    return;
+  }
+  if(clock<drone.nextShotAt)return;
+  if(drone.chargeUntil===null)drone.chargeUntil=clock+.42;
+  if(clock<drone.chargeUntil)return;
+  arena.pulses.push({p:muzzle,v:scale(aim,pulseSpeed),life:3.5,hostile:true});
+  drone.chargeUntil=null;
+  drone.nextShotAt=clock+2.5-arena.wave*.26;
 }
 function burst(p,hostile){
-  for(let i=0;i<9;i++){
-    const a=i*TAU/9;
-    arena.sparks.push({p,v:[Math.cos(a)*62,22+Math.sin(a*3+.5)*48,Math.sin(a)*62],life:.72,hostile});
+  const count=hostile?8:12;
+  for(let i=0;i<count;i++){
+    const a=i*TAU/count,spread=45+i*4.7;
+    arena.sparks.push({p,v:[Math.cos(a)*spread,12+Math.sin(a*3+.4)*spread*.52,Math.sin(a)*spread],life:.25+i*.011});
   }
 }
-function contacts(from,to,p,radius){
-  const step=sub(to,from),offset=sub(p,from);
-  const t=clamp(dot(offset,step)/Math.max(.001,dot(step,step)),0,1);
-  return length(sub(offset,scale(step,t)))<radius;
+function contacts(from,to,actorFrom,actorTo,radius){
+  const offset=sub(from,actorFrom),step=sub(sub(to,actorTo),offset);
+  const t=clamp(-dot(offset,step)/Math.max(.001,dot(step,step)),0,1);
+  return length(add(offset,scale(step,t)))<radius;
 }
-function stepArena(dt,forward){
+function stepArena(dt,forward,previous){
   arena.sparks=arena.sparks.filter(spark=>{
     spark.p=add(spark.p,scale(spark.v,dt));spark.life-=dt;
     return spark.life>0;
@@ -718,13 +783,9 @@ function stepArena(dt,forward){
   const remaining=[];
   for(const pulse of arena.pulses){
     const from=pulse.p;
-    if(pulse.target?.charge>0){
-      const desired=norm(sub(pulse.target.p,from));
-      pulse.v=scale(norm(blend(norm(pulse.v),desired,Math.min(1,dt*5))),pulseSpeed);
-    }
     pulse.p=add(from,scale(pulse.v,dt));
     pulse.life-=dt;
-    if(pulse.hostile&&contacts(from,pulse.p,pos,24)){
+    if(pulse.hostile&&contacts(from,pulse.p,previous,pos,18)){
       if(clock-arena.hitAt>.46){
         arena.shield=Math.max(0,arena.shield-20);
         arena.hitAt=clock;
@@ -734,7 +795,7 @@ function stepArena(dt,forward){
       continue;
     }
     if(!pulse.hostile){
-      const hit=arena.drones.find(drone=>drone.charge>0&&contacts(from,pulse.p,drone.p,24));
+      const hit=arena.drones.find(drone=>drone.charge>0&&contacts(from,pulse.p,drone.previous,drone.p,23));
       if(hit){
         hit.charge--;
         burst(hit.p,false);
@@ -767,16 +828,16 @@ function simulate(dt){
   const elevator=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
   const aileron=Number(pressed('KeyQ'))-Number(pressed('KeyE'));
   const thrust=Number(pressed('ShiftLeft','ShiftRight','Equal','NumpadAdd'))-Number(pressed('ControlLeft','ControlRight','Minus','NumpadSubtract'));
-  throttle=clamp(throttle+thrust*dt*.39,0,1);
+  throttle=clamp(throttle+thrust*dt*.64,0,1);
   const speedGoal=mix(74,186,throttle)-Math.sin(pitch)*9;
-  speed=mix(speed,speedGoal,1-Math.exp(-dt*.95));
-  const pitchStep=elevator*dt*1.54;
-  const rollStep=aileron*dt*2.48;
-  const targetPitch=(mouseAim?.[1]??0)*.47;
-  pitch=angle(elevator?pitch+pitchStep:pitch+angle(targetPitch-pitch)*Math.min(1,dt*2.35));
-  const bank=-lateral*.76;
-  roll=angle(aileron?roll+rollStep:roll+angle(bank-roll)*Math.min(1,dt*4.55));
-  yaw=angle(yaw+lateral*dt*.63*mix(.93,1.13,throttle));
+  speed=mix(speed,speedGoal,1-Math.exp(-dt*2.0));
+  const pitchStep=elevator*dt*2.05;
+  const rollStep=aileron*dt*3.08;
+  const targetPitch=(mouseAim?.[1]??0)*.57;
+  pitch=angle(elevator?pitch+pitchStep:pitch+angle(targetPitch-pitch)*(1-Math.exp(-dt*9)));
+  const bank=-lateral*.87;
+  roll=angle(aileron?roll+rollStep:roll+angle(bank-roll)*(1-Math.exp(-dt*12)));
+  yaw=angle(yaw+lateral*dt*1.22*mix(1.12,.89,throttle));
   registerStunt('roll',rollStep,aileron,rollDirection);
   registerStunt('loop',pitchStep,elevator,pitchDirection);
   rollDirection=aileron;pitchDirection=elevator;
@@ -789,7 +850,7 @@ function simulate(dt){
     if(Math.sin(pitch)<0)pitch=0;
     if(!progress.loopDone)progress.loop=0;
   }
-  if(mode==='intercept')stepArena(dt,scale(axes[2],-1));
+  if(mode==='intercept')stepArena(dt,scale(axes[2],-1),previous);
   if(clock>=trailSample){
     trailSample=clock+.046;
     for(let i=0;i<trails.length;i++){
@@ -855,7 +916,7 @@ function updateHud(){
     const {range}=active;
     const label=range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range)+' м';
     $('objective').textContent=`Дронов в воздухе: ${arena.drones.length}`;
-    $('distance').textContent=lock?'Цель захвачена · пробел или клик':'До дрона '+label;
+    $('distance').textContent=active.drone.chargeUntil!==null?'Дрон готовит импульс':lock?'Цель в прицеле · пробел или клик':'До дрона '+label;
     if(started){
       const depth=Math.max(z,5);
       const x=dot(delta,camera.right)/(depth*lens[0]),y=dot(delta,camera.up)/(depth*lens[1]);
@@ -1101,12 +1162,23 @@ if(gl){
     const frame=now=>{
       if(error)return;
       const elapsed=clamp((now-previous)/1000,0,.3);
-      const dt=Math.min(elapsed,.05);
+      const dt=Math.min(elapsed,.10);
       previous=now;
       updateTime(elapsed);
+      frameAverage=mix(frameAverage,Math.min(elapsed,.12),.075);
+      if(now>qualityTime){
+        if(frameAverage>.029)renderScale=Math.max(.55,renderScale-.10);
+        else if(frameAverage<.020)renderScale=Math.min(1,renderScale+.05);
+        qualityTime=now+850;
+      }
       if(!paused){
-        clock+=dt;
-        if(started)simulate(dt);
+        if(started){
+          const steps=Math.max(1,Math.ceil(dt*60)),step=dt/steps;
+          for(let i=0;i<steps&&!paused;i++){
+            clock+=step;
+            simulate(step);
+          }
+        }else clock+=dt;
         updateAudio();
       }
       const axes=jetAxes(yaw,pitch,roll);
