@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10181e">
-<title>Тихий горизонт · 3D-полёт</title>
+<title>Тихий горизонт · Кинематографичный симулятор</title>
 <style>
 :root{color-scheme:dark;--bg:#10181e;--text:#f4eee1;--muted:#abb8b9;--line:#34434a;--mint:#bdebd8;--panel:#142128e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:2px solid #e9bd89;outline-offset:4px}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}
@@ -46,6 +46,11 @@
 @media(max-width:700px){.top{top:max(8px,env(safe-area-inset-top))}.telemetry,.panel{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.keys .keybar{display:flex}.controls{bottom:max(8px,env(safe-area-inset-bottom))}.toast{bottom:132px}.intro{bottom:57px}.touch{bottom:53px}}
 @media(max-width:355px){.brand small{display:none}.brand strong{font-size:13px}.mark{display:none}.controls .mode{padding-inline:7px}}
 @media(max-width:375px){.actions{gap:3px}.actions .icon{min-width:31px;padding-inline:4px}#time{min-width:31px}}
+/* Observation keeps the world unobstructed; instruments remain one click away. */
+.stage.cinema-clean :is(.telemetry,.compass,.panel,.marker,.lead-marker,.missile-marker,.threat,.cursor-center,.status,.damage,.flare-reflection){display:none!important}
+.stage.cinema-clean .observer-caption{border:0;background:linear-gradient(90deg,transparent,#0d1b27a8,transparent);font-size:12px;letter-spacing:.025em}
+.stage.cinema-clean .vignette{background:radial-gradient(ellipse at 50% 44%,transparent 45%,#07142066)}
+.stage.cinema-clean .keys{background:#10202b99}
 </style>
 </head>
 <body>
@@ -61,6 +66,7 @@
       <button class="icon" id="missile-view" type="button" aria-label="Камера вражеской ракеты" aria-pressed="false" title="Камера вражеской ракеты (J)" hidden><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-5 0-10 3-12 8l4 4c5-2 8-7 8-12zM8 12l-4 1-1 4 5-1m4 0-1 5 4-1 1-4M6 18l-3 3"/></svg><span>Ракета</span></button>
       <button class="icon" id="pause-button" type="button" aria-label="Пауза" title="Пауза (P)" disabled><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
       <button class="icon" id="full" type="button" aria-label="Полный экран" aria-pressed="false" title="Полный экран (F)"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path id="full-icon" d="M9 4H4v5m11-5h5v5m-5 11h5v-5m-11 5H4v-5"/></svg></button>
+      <button class="icon" id="instruments" type="button" aria-label="Показать приборы" aria-pressed="false" title="Приборы и метки (H)">HUD</button>
       <button class="icon" id="quality" type="button" aria-label="Графика: авто" title="Сменить качество графики"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V12m5 7V7m6 12v-9m5 9V4"/></svg><span id="quality-label">Авто</span></button>
     </div>
   </header>
@@ -85,9 +91,9 @@
       </aside>
       <div class="marker" id="marker" hidden aria-hidden="true"></div>
       <div class="intro" id="intro">
-        <div class="eyebrow">Полёт над океаном</div><h1>Тихий<br>горизонт</h1>
-        <p>Перехвати дронов над островами<br>или выбери свободный полёт.</p>
-        <button class="primary" id="start" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>Начать полёт</button>
+        <div class="eyebrow">Мир в движении</div><h1>Тихий<br>горизонт</h1>
+        <p>Наблюдай за воздушным боем над архипелагом.<br>Меняй ракурсы или возьми управление на себя.</p>
+        <button class="primary" id="start" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>Наблюдать мир</button>
       </div>
       <div class="toast" id="toast" role="status" hidden></div>
     </div>
@@ -110,7 +116,7 @@
       <div class="keygroup"><kbd>J</kbd> Камера ракеты</div>
       <div class="keygroup"><kbd>T</kbd> Цель наблюдения</div>
     </div></details>
-    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="intercept" type="button" aria-pressed="true">Перехват</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="observe" type="button" aria-pressed="false" title="Автопилот играет, C меняет ракурс">Наблюдение</button><button class="mode" id="observer-free" type="button" aria-pressed="false" hidden>Свободная камера</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
+    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="intercept" type="button" aria-pressed="false">Перехват</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="observe" type="button" aria-pressed="true" title="Автопилот играет, C меняет ракурс">Наблюдение</button><button class="mode" id="observer-free" type="button" aria-pressed="false">Свободная камера</button><button class="mode" id="mouse" type="button" aria-pressed="true" hidden title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
   </footer>
   </section>
 </main>
@@ -879,8 +885,8 @@ let wideMap=false,lastCoastEye=null;
 let waterTraffic=[];
 const makeFleet=()=>boatRoutes.map(()=>({hull:8,sinking:null}));
 let fleet=makeFleet();
-let mode='intercept', cameraMode=0, started=false, paused=false, error=false;
-let observerCamera=0,observerDelay=0;
+let mode='observe', cameraMode=0, started=false, paused=false, error=false;
+let observerCamera=1,observerDelay=0,cleanView=true;
 let missileCamera=null,observedTarget=null;
 const freeCamera={p:null,yaw:0,pitch:0,speed:240,pointer:null};
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
@@ -963,7 +969,14 @@ function view(axes,dt,snap=false){
 }
 const observerViews=['Самолёт','Режиссёр','Свободная камера'];
 const orbit={yaw:0,pitch:.20,distance:64,pointer:null};
-let directorShot=null,directorUntil=0;
+let directorShot=null,directorUntil=0,directorSequence=0;
+function syncInstruments(){
+  const clean=mode==='observe'&&cleanView&&!wideMap;
+  stage.classList.toggle('cinema-clean',clean);
+  $('instruments').setAttribute('aria-pressed',!cleanView);
+  $('instruments').setAttribute('aria-label',cleanView?'Показать приборы':'Скрыть приборы');
+}
+function toggleInstruments(){cleanView=!cleanView;syncInstruments();}
 const inFreeCamera=()=>mode==='observe'&&observerCamera===2&&!missileCamera;
 function observationTarget(){
   if(observedTarget){
@@ -986,9 +999,9 @@ function cycleObservedTarget(){
   if(!groups.length)return;
   const current=groups.findIndex(item=>kind(item)===kind(observationTarget()));
   observedTarget=groups[(current+1)%groups.length];
-  directorShot={target:observedTarget,p:observedTarget.p,style:1};
-  directorUntil=clock+7;
   selectObserverView(1);
+  directorShot={target:observedTarget,p:observedTarget.p,style:1,at:clock};
+  directorUntil=clock+7;
   setToast('Наблюдение · '+targetName(observedTarget));
 }
 function toggleMissileCamera(){
@@ -1011,6 +1024,7 @@ function selectObserverView(index){
   const previous=camera;
   missileCamera=null;
   observerCamera=index;
+  if(index===1){directorShot=null;directorUntil=0;}
   if(inFreeCamera()&&!freeCamera.p){
     freeCamera.p=previous?.eye.slice()??add(pos,[-70,45,65]);
     const forward=previous?.forward??norm(sub(pos,freeCamera.p));
@@ -1039,32 +1053,43 @@ function viewFreeCamera(dt){
   camera={eye:freeCamera.p,forward:direction,up:cross(right,direction),right,offsetFromJet:sub(freeCamera.p,pos)};
 }
 function viewObserver(axes,dt){
-  let eye,look;
+  let eye,look,cut=false;
   if(observerCamera===0){
     const a=yaw+orbit.yaw,r=orbit.distance;
     eye=add(pos,[Math.sin(a)*Math.cos(orbit.pitch)*r,Math.sin(orbit.pitch)*r,-Math.cos(a)*Math.cos(orbit.pitch)*r]);
     look=pos;
   }else{
-    const incoming=arena.missiles.find(item=>item.hostile&&!item.decoy&&length(sub(item.p,pos))<1200);
-    if(incoming){missileCamera=incoming;viewMissile(dt);return;}
-    if(!directorShot||clock>=directorUntil){
-      const blast=arena.surfaceHits.findLast(hit=>hit.heavy&&clock-hit.at<1.2);
-      const rocket=arena.missiles.find(item=>!item.hostile);
-      const target=observationTarget();
-      directorShot={target,rocket,p:blast?.p??target?.p??pos,style:Math.floor(clock/5)%3,blast:Boolean(blast)};
-      directorUntil=clock+(blast?2.4:5.5);
+    const old=directorShot;
+    const expiredRocket=old?.rocket&&!arena.missiles.includes(old.rocket);
+    const lostTarget=old?.target&&(old.target.drone?old.target.drone.charge<=0:!liveSurface(old.target));
+    if(!old||clock>=directorUntil||expiredRocket||lostTarget){
+      const blast=arena.surfaceHits.findLast(hit=>hit.heavy&&clock-hit.at<.8);
+      const incoming=arena.missiles.find(item=>item.hostile&&!item.decoy&&length(sub(item.p,pos))<2000);
+      const outgoing=arena.missiles.find(item=>!item.hostile);
+      const style=directorSequence++%5;
+      const rocket=style===2?incoming??outgoing:null;
+      const target=style===1||style===3?observationTarget():null;
+      directorShot={target,rocket,p:blast?.p.slice()??target?.p.slice()??pos.slice(),style,
+        jet:!target&&!rocket&&!blast,blast:Boolean(blast&&!rocket&&!target),at:clock};
+      directorUntil=clock+(rocket?3.8:directorShot.blast?3:7.5);
+      cut=true;
     }
     const shot=directorShot;
     const target=shot.target?.drone?.charge>0?shot.target.drone.p:shot.target?liveSurface(shot.target)?.p:null;
-    const subject=shot.rocket&&arena.missiles.includes(shot.rocket)?shot.rocket.p:target??shot.p;
-    const radius=shot.rocket?34:shot.target?.drone?95:140,a=clock*.12+shot.style*2.1;
-    eye=add(subject,[Math.cos(a)*radius,shot.style===2?radius*1.45:radius*.37,Math.sin(a)*radius]);
-    look=subject;
+    const subject=shot.jet?pos:shot.rocket?.p??target??shot.p;
+    const age=clock-(shot.at??clock);
+    const radius=shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.drone?110:shot.target?.asset?230:180;
+    const a=(shot.jet?yaw:shot.style*1.7)+age*.045;
+    const height=shot.style===3?radius*.95:radius*.30;
+    eye=add(subject,[Math.cos(a)*radius,height,Math.sin(a)*radius]);
+    const velocity=shot.jet?scale(axes[2],-speed):shot.rocket?.v??shot.target?.drone?.v??[0,0,0];
+    look=add(subject,scale(velocity,.08));
   }
-  const follow=observerCamera===0?eye:camera?blend(camera.eye,eye,1-Math.exp(-Math.max(dt,.008)*7)):eye;
+  const follow=observerCamera===0||cut||!camera?eye:blend(camera.eye,eye,1-Math.exp(-Math.max(dt,.001)*3.5));
   follow[1]=Math.max(follow[1],surfaceHeight(follow)+15);
-  const direction=norm(sub(look,follow)),horizontal=norm(cross(direction,[0,1,0]));
-  camera={eye:follow,forward:direction,up:cross(horizontal,direction),right:horizontal,offsetFromJet:sub(follow,pos)};
+  const aim=observerCamera===0||cut||!camera?look:blend(camera.look??look,look,1-Math.exp(-dt*8));
+  const direction=norm(sub(aim,follow)),horizontal=norm(cross(direction,[0,1,0]));
+  camera={eye:follow,look:aim,forward:direction,up:cross(horizontal,direction),right:horizontal,offsetFromJet:sub(follow,pos)};
 }
 function localVector(vector,axes){
   return add(add(scale(axes[0],vector[0]),scale(axes[1],vector[1])),scale(axes[2],vector[2]));
@@ -1224,14 +1249,22 @@ function renderEffects(){
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   renderBoatWakes();
+  let fires=0;
   for(const unit of groundUnits){
-    const at=groundState[unit.id].at;
-    if(at===null||clock-at>6.2||length(sub(unit.p,camera.eye))>2200)continue;
-    const t=clock-at;
-    for(let i=0;i<4;i++){
-      const p=add(unit.p,[t*(2+i*.5),7+t*(4+i*.63),Math.sin(i*2.4)*(4+t)]);
-      renderGlare(graphics.blastSmoke,p,6+t*3+i,Math.max(0,.32-t*.051));
+    const at=groundState[unit.id].at,t=clock-at;
+    if(at===null||t>90||length(sub(unit.p,camera.eye))>2600||fires>=18)continue;
+    fires++;
+    const fade=1-smooth(55,90,t);
+    for(let i=0;i<5;i++){
+      const age=(t*.32+i*.31)%1;
+      const p=add(unit.p,[age*24,unit.height*.35+age*57,Math.sin(i*2.4)*5+age*9]);
+      renderGlare(graphics.blastSmoke,p,6+age*15,Math.sin(age*Math.PI)*.28*fade);
     }
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+    const flicker=.65+.18*Math.sin(clock*9+unit.id)+.12*Math.sin(clock*17);
+    renderGlare(graphics.glare,add(unit.p,[0,3,0]),(unit.battery?12:8)*flicker,fade*.60);
+    renderGlare(graphics.whiteGlare,add(unit.p,[0,2,0]),2.3*flicker,fade*.35);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   }
   for(const state of fleet){
     if(!state.sinking)continue;
@@ -1295,7 +1328,7 @@ function renderAirflow(){
   if(flowCanvas.width!==width||flowCanvas.height!==height){flowCanvas.width=width;flowCanvas.height=height;}
   flowContext.clearRect(0,0,width,height);
   const force=smooth(124,294,speed);
-  if(!started||force<.02)return;
+  if(!started||force<.02||mode==='observe')return;
   const span=Math.min(width,height);
   flowContext.lineWidth=1;
   for(let i=0;i<46;i++){
@@ -1465,7 +1498,7 @@ function render(axes){
   const dpr=Math.min(devicePixelRatio||1,1.7,Math.sqrt(quality.pixels/(canvas.clientWidth*canvas.clientHeight)))*renderScale;
   const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
-  lens[1]=(width/height<.95?.69:.57)+(impact||inFreeCamera()?0:smooth(125,292,speed)*.13);
+  lens[1]=mode==='observe'&&!inFreeCamera()&&!impact?(width/height<.95?.62:.44):(width/height<.95?.69:.57)+(impact||inFreeCamera()?0:smooth(125,292,speed)*.13);
   lens[0]=lens[1]*width/height;
   const {sky,screen,mesh,terrain,jet}=graphics;
   gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1933,18 +1966,19 @@ function stepDrone(drone,dt,forward){
   drone.nextShotAt=clock+1.7-arena.wave*.23;
 }
 function launchMissile(p,forward,source='drone'){
-  arena.missiles.push({p,v:scale(forward,390+arena.wave*22),life:7.4,nextTrailAt:clock,trail:[],
+  const ground=source==='ground';
+  arena.missiles.push({p,v:scale(forward,ground?340:390+arena.wave*22),life:ground?10.5:7.4,nextTrailAt:clock,trail:[],
     hostile:true,source,decoy:null,attempted:new Set()});
   if(source==='drone')arena.nextLaunchAt=clock+8.7-arena.wave*.9;
   chime(233);
 }
 function stepGroundDefense(){
-  if(clock<arena.nextGroundAt||arena.missiles.filter(item=>item.hostile).length>=2)return;
+  if(clock<arena.nextGroundAt||arena.missiles.filter(item=>item.hostile).length>=3)return;
   for(const unit of groundUnits){
     const state=groundState[unit.id];
     if(!unit.battery||state.hp<=0||clock<state.armedAt)continue;
     const p=add(unit.p,[0,unit.height+4,0]),delta=sub(pos,p),range=length(delta);
-    if(range<740||range>2120||delta[1]<35)continue;
+    if(range<400||range>3600||delta[1]<35)continue;
     const ready=[.12,.24,.42,.61].every(t=>{
       const sample=blend(p,pos,t);
       return sample[1]>surfaceHeight(sample)+13;
@@ -1952,8 +1986,8 @@ function stepGroundDefense(){
     if(!ready)continue;
     const direction=norm(add(norm(delta),[0,.27,0]));
     launchMissile(p,direction,'ground');
-    state.armedAt=clock+16;
-    arena.nextGroundAt=clock+8.2;
+    state.armedAt=clock+11;
+    arena.nextGroundAt=clock+5.3;
     setToast('Пуск ракеты с земли');
     return;
   }
@@ -2036,7 +2070,7 @@ function tryFlare(missile,heading,random=Math.random){
   });
   if(!candidate)return;
   missile.attempted.add(candidate.volley);
-  if(random()<flareChance){
+  if(random()<(missile.source==='ground'?.32:flareChance)){
     missile.decoy=candidate;
     setToast('Ракета ушла на тепловую ловушку');
   }else setToast('Ракета продолжает преследование');
@@ -2068,10 +2102,14 @@ function stepMissiles(dt,previous){
     const asset=portAssets[missile.assetId];
     const target=missile.drone?.charge>0?missile.drone.p:boat&&!boat.sunk&&!fleet[boat.id].sinking?add(boat.p,[0,4,0]):
       unit&&groundState[unit.id].hp>0?add(unit.p,[0,unit.height*.66,0]):asset&&portState[asset.id]?.hp>0?asset.p:null;
-    const objective=missile.hostile?(missile.decoy?.p??pos):target;
+    const sam=missile.hostile&&missile.source==='ground';
+    const leadTime=sam&&!missile.decoy?clamp(length(sub(pos,before))/Math.max(340,length(missile.v)),0,2)*.78:0;
+    const predicted=add(pos,scale(scale(jetAxes(yaw,pitch,roll)[2],-speed),leadTime));
+    const objective=missile.hostile?(missile.decoy?.p??(sam?predicted:pos)):target;
     const want=objective?norm(sub(objective,before)):heading;
     recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
-    missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:missile.hostile?2.15:1.72)))),length(missile.v));
+    const velocity=sam?Math.min(760,length(missile.v)+dt*155):length(missile.v);
+    missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:sam?3.35:missile.hostile?2.15:1.72)))),velocity);
     missile.p=add(before,scale(missile.v,dt));
     missile.life-=dt;
     const surface=projectileSurfaceHit(before,missile.p),end=surface?.end??missile.p;
@@ -2086,8 +2124,8 @@ function stepMissiles(dt,previous){
       }
     }else if(missile.decoy){
       if(missile.decoy.life<=0||contacts(before,end,objective,objective,31)){burst(objective,true);return false;}
-    }else if(contacts(before,end,previous,surface?blend(previous,pos,surface.t):pos,22)){
-      damagePlayer(45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
+    }else if(contacts(before,end,previous,surface?blend(previous,pos,surface.t):pos,sam?31:22)){
+      damagePlayer(sam?78:45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
     }
     if(surface){projectileImpact(surface,true);return false;}
     return missile.life>0;
@@ -2163,11 +2201,11 @@ function autoPilot(){
     heading=arena.siteExitHeading;
     climb=Math.max(climb,.10);
   }
-  const danger=arena.missiles.find(missile=>missile.hostile&&!missile.decoy&&length(sub(missile.p,pos))<510);
+  const danger=arena.missiles.find(missile=>missile.hostile&&!missile.decoy&&length(sub(missile.p,pos))<(missile.source==='ground'?1050:510));
   if(danger&&clock>=arena.autoFlareAt){
     deployDecoys();
     arena.autoFlareAt=clock+.82;
-    arena.autoEvadeUntil=clock+.63;
+    arena.autoEvadeUntil=clock+(danger.source==='ground'?1.1:.63);
     const right=[Math.cos(yaw),0,Math.sin(yaw)];
     arena.autoEvadeSide=dot(sub(danger.p,pos),right)>0?-1:1;
   }
@@ -2403,6 +2441,7 @@ function drawMap(){
 }
 function toggleMap(){
   wideMap=!wideMap;
+  syncInstruments();
   stage.classList.toggle('map-wide',wideMap);
   $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';
   $('map-toggle').setAttribute('aria-pressed',wideMap);
@@ -2463,6 +2502,10 @@ function formatTargetRange(range){
   return range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range/10)*10+' м';
 }
 function updateMarkers(){
+  if(mode==='observe'&&cleanView&&!wideMap){
+    $('marker').hidden=true;$('lead-marker').hidden=true;$('missile-marker').hidden=true;
+    return;
+  }
   markerViewport=[canvas.clientWidth,canvas.clientHeight];
   markMissile(arena.missiles.find(item=>item.hostile&&!item.decoy));
   const active=liveDisplayTarget(),marker=$('marker');
@@ -2486,6 +2529,7 @@ function updateHud(){
   $('speed').textContent=Math.round(speed*3.6);
   $('altitude').textContent=Math.round(pos[1]);
   $('heading').textContent=String((Math.round(yaw*180/Math.PI)+360)%360).padStart(3,'0')+'°';
+  syncInstruments();
   const intercept=combatMode(),observing=mode==='observe';
   $('count').textContent=intercept?(arena.airCleared?'Зачистка':`Волна ${arena.wave+1} / ${waveSizes.length}`):'Свободно';
   const left=objectivesLeft();
@@ -2495,7 +2539,7 @@ function updateHud(){
   if(missileCamera)markerText($('observer-caption'),'Камера ракеты · J — вернуться');
   else if(observing)markerText($('observer-caption'),inFreeCamera()?
     'Свободная · ЛКМ — обзор · ПКМ — перемещение · колесо — вперёд/назад · Shift — быстрее':
-    (observerCamera===1?'Режиссёр · T — выбрать цель':
+    (observerCamera===1?'Режиссёр · T — цель · H — приборы':
       'Самолёт · перетаскивание — вращать · колесо — расстояние')+' · C — режим');
   $('shield').hidden=!intercept;
   $('shield-meter').value=arena.shield;
@@ -2669,7 +2713,7 @@ function resetFlight(full=false){
   fleet=makeFleet();
   groundState=makeGroundState();
   portState=makePortState();
-  missileCamera=null;observedTarget=null;
+  missileCamera=null;observedTarget=null;directorShot=null;directorUntil=0;camera=null;
   observerDelay=0;
   updateWaterTraffic();
   stage.classList.toggle('impact-active',false);
@@ -2679,10 +2723,27 @@ function resetFlight(full=false){
   setMouseAim(null);
   view(jetAxes(yaw,pitch,roll),0,true);
 }
+// Keep the ongoing battle and destroyed infrastructure when a spectator sortie is lost.
+function respawnObserver(){
+  pos=add(spawn,[Math.sin(clock*.17)*900,380,Math.cos(clock*.17)*900]);
+  pos[1]=Math.max(pos[1],surfaceHeight(pos)+320);
+  yaw=clock*.13;pitch=0;roll=0;speed=cruiseSpeed;throttle=.6;
+  impact=null;observerDelay=0;trails=[[],[]];
+  arena.shield=100;arena.heat=0;arena.jammed=false;arena.playerMissiles=4;
+  arena.hitAt=clock;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;
+  arena.autoFire=false;arena.queuedShotUntil=-1;
+  missileCamera=null;directorShot=null;
+  if(!inFreeCamera())camera=null;
+  stage.classList.toggle('impact-active',false);
+  pause(false);
+  setToast('Новый самолёт · бой продолжается');
+}
 function setMode(value){
   if(mode===value)return;
   const wasCombat=combatMode();
   mode=value;
+  syncInstruments();
+  directorShot=null;camera=null;
   $('intercept').setAttribute('aria-pressed',mode==='intercept');
   $('free').setAttribute('aria-pressed',mode==='free');
   $('observe').setAttribute('aria-pressed',mode==='observe');
@@ -2736,6 +2797,7 @@ window.addEventListener('keydown',event=>{
   }
   if(event.repeat)return;
   switch(event.code){
+    case 'KeyH': if(!event.ctrlKey)toggleInstruments();break;
     case 'KeyC': if(!error&&!event.ctrlKey)changeCamera();break;
     case 'KeyM': if(!error&&!event.ctrlKey)toggleMouse();break;
     case 'KeyF': if(!event.ctrlKey)toggleFullscreen();break;
@@ -2788,6 +2850,7 @@ $('missile-view').addEventListener('click',toggleMissileCamera);
 $('pause-button').addEventListener('click',()=>pause(!paused));
 $('resume').addEventListener('click',()=>pause(false));
 $('reset').addEventListener('click',()=>{resetFlight(true);pause(false);});
+$('instruments').addEventListener('click',toggleInstruments);
 $('intercept').addEventListener('click',()=>setMode('intercept'));
 $('free').addEventListener('click',()=>setMode('free'));
 $('observe').addEventListener('click',()=>setMode('observe'));
@@ -2873,7 +2936,8 @@ if(gl){
       }
       if(mode==='observe'&&started){
         if(paused&&impact)observerDelay+=elapsed;
-        if(observerDelay>=4||(!paused&&!impact&&arena.finished&&clock>=arena.autoRestartAt)){
+        if(observerDelay>=3)respawnObserver();
+        else if(!paused&&!impact&&arena.finished&&clock>=arena.autoRestartAt){
           resetFlight(true);
           pause(false);
         }
