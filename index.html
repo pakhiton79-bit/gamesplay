@@ -33,6 +33,7 @@
 .missile-marker{position:absolute;z-index:1;display:flex;align-items:center;gap:8px;transform:translate(-50%,-50%);padding:3px 6px;background:#351913ed;border:1px solid #ffac81;border-radius:4px;color:#ffefda;font-size:12px;font-weight:650;white-space:nowrap;text-shadow:0 1px 3px #29110d}.missile-marker::before{content:"";width:6px;height:6px;border:1px solid #ffaf7f;transform:rotate(45deg)}
 .flare-reflection{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 0% 88%,#ffb35f82 0%,transparent 23%),radial-gradient(ellipse at 100% 88%,#ffb35f82 0%,transparent 23%);pointer-events:none}
 .map-toggle{background:transparent;color:inherit;border:1px solid #93b0a36a;border-radius:5px;padding:2px 5px;font:inherit;letter-spacing:inherit;text-transform:uppercase}.map-toggle[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.lead-marker{position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;border:1px solid #ffd68abf;border-radius:50%;box-shadow:0 0 0 1px #32240d9c;pointer-events:none}.lead-marker::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#ffdf9d}.lead-marker.locked{border-color:#ffde94;box-shadow:0 0 8px #ffce72a6}
 .stage.map-wide .panel{width:min(470px,calc(100% - 18px))}.stage.map-wide .map{display:block;height:auto;aspect-ratio:440/226;max-height:44dvh}
 @media(max-width:700px){.stage.map-wide .panel{top:calc(max(8px,env(safe-area-inset-top)) + 107px)}}
 .stage.impact-active :is(.top,.hud,.controls,.touch){visibility:hidden}
@@ -60,6 +61,7 @@
       <div class="flare-reflection" id="flare-reflection" aria-hidden="true"></div>
       <div class="threat" id="threat" role="status" hidden></div>
       <div class="missile-marker" id="missile-marker" aria-hidden="true" hidden></div>
+      <div class="lead-marker" id="lead-marker" aria-hidden="true" hidden></div>
       <span class="cursor-center" id="cursor-center" hidden aria-hidden="true"></span>
       <div class="telemetry"><div><small>Скорость</small><b id="speed">634</b><span>км/ч</span></div><div><small>Высота</small><b id="altitude">285</b><span>м</span></div></div>
       <div class="compass" aria-label="Курс"><div class="ticks"></div><span id="heading">000°</span></div>
@@ -143,6 +145,9 @@ const islands = [
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[2,3,4];
 const roundSpeed=1220;
+const cannonRange=2100;
+const droneBreakRange=1210;
+const droneRejoinRange=1900;
 const cruiseSpeed=176;
 const missileScale=.34;
 const missileTail=7*missileScale;
@@ -1329,10 +1334,11 @@ function targetInfo(){
   let closest=null,lock=null;
   for(const drone of arena.drones){
     const delta=sub(drone.p,pos),range=length(delta);
-    const aim=dot(forward,scale(delta,1/Math.max(1,range)));
-    const info={drone,range,aim};
+    const lead=leadDirection(pos,drone.p,drone.v,roundSpeed);
+    const aim=dot(forward,lead);
+    const info={drone,range,aim,lead};
     if(!closest||range<closest.range)closest=info;
-    if(range<730&&aim>.994&&(!lock||aim>lock.aim))lock=info;
+    if(range<cannonRange&&aim>.992&&(!lock||aim>lock.aim))lock=info;
   }
   return {closest,lock,forward};
 }
@@ -1354,8 +1360,9 @@ function fireCannon(){
   const axes=jetAxes(yaw,pitch,roll),[right,up]=axes,shot=arena.shot++;
   const p=cannonMuzzle(axes);
   const correction=target?leadDirection(p,target.p,target.v,roundSpeed):forward;
-  const aim=norm(add(add(blend(forward,correction,.48),scale(right,.006*Math.sin(shot*2.94))),scale(up,.005*Math.cos(shot*1.73))));
-  arena.rounds.push({p,v:scale(aim,roundSpeed),life:.91,hostile:false,tracer:shot%3===0});
+  const assist=lock?mix(.54,.93,smooth(250,cannonRange,lock.range)):0;
+  const aim=norm(add(add(blend(forward,correction,assist),scale(right,.0034*Math.sin(shot*2.94))),scale(up,.003*Math.cos(shot*1.73))));
+  arena.rounds.push({p,v:scale(aim,roundSpeed),life:1.94,hostile:false,tracer:shot%3===0});
   arena.queuedShotUntil=-1;
   arena.nextRoundAt=clock+.083;
   arena.heat=clamp(arena.heat+.065,0,1);
@@ -1365,41 +1372,44 @@ function fireCannon(){
 }
 function leadDirection(origin,target,velocity,travelSpeed){
   const delta=sub(target,origin);
-  const range=length(delta);
-  const radial=dot(velocity,scale(delta,1/Math.max(range,1)));
-  const travel=range/Math.max(travelSpeed*.46,travelSpeed-radial);
+  const approach=dot(delta,velocity);
+  const gap=Math.max(1,travelSpeed*travelSpeed-dot(velocity,velocity));
+  const travel=(approach+Math.sqrt(approach*approach+gap*dot(delta,delta)))/gap;
   return norm(add(delta,scale(velocity,travel)));
 }
 function stepDrone(drone,dt,forward){
   const toPilot=sub(pos,drone.p),range=length(toPilot);
   const pilotVelocity=scale(forward,speed);
   const nose=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-1);
-  const forming=clock<drone.entryUntil&&length(sub(drone.entry,drone.p))>115;
-  if(!forming&&range<235&&clock>=drone.breakUntil&&dot(nose,norm(toPilot))>.18){
-    drone.breakUntil=clock+3.4;
+  const forming=range>=droneBreakRange&&clock<drone.entryUntil&&length(sub(drone.entry,drone.p))>115;
+  if(drone.breakUntil&&clock>=drone.breakUntil&&range>=droneRejoinRange)drone.breakUntil=0;
+  if(!forming&&range<droneBreakRange&&!drone.breakUntil){
+    drone.entryUntil=clock;
+    drone.breakUntil=clock+3.25;
     drone.chargeUntil=null;
   }
-  const breaking=clock<drone.breakUntil;
+  const breaking=drone.breakUntil>0;
   const lead=forming?sub(drone.entry,drone.p):add(toPilot,scale(pilotVelocity,Math.min(.61,range/750)));
-  const turn=angle(Math.atan2(lead[0],-lead[2])-drone.yaw);
-  const wantRate=breaking?drone.breakSide*(drone.breakUntil-clock>2?.81:.29):clamp(turn*2.5,-1.04,1.04);
+  const away=Math.atan2(-toPilot[0],toPilot[2])+drone.breakSide*.36;
+  const turn=angle((breaking?away:Math.atan2(lead[0],-lead[2]))-drone.yaw);
+  const wantRate=clamp(turn*2.5,breaking?-1.22:-1.04,breaking?1.22:1.04);
   drone.turnRate=mix(drone.turnRate,wantRate,1-Math.exp(-dt*6));
   drone.yaw=angle(drone.yaw+drone.turnRate*dt);
   drone.bank=mix(drone.bank,-drone.turnRate*.81,1-Math.exp(-dt*8));
   const aboveTerrain=clearance(add(drone.p,scale(nose,190)),82)-drone.p[1];
   const climb=breaking?.14+drone.breakSide*.045:clamp(Math.atan2(lead[1],Math.hypot(lead[0],lead[2])),-.35,.43);
   drone.pitch=mix(drone.pitch,Math.max(climb,clamp(aboveTerrain/200,-.5,.55)),1-Math.exp(-dt*3.5));
-  const transit=smooth(1300,4200,range)*138;
-  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-(drone.cruise*(breaking?1.1:1)+transit));
+  const transit=smooth(2100,4400,range)*138;
+  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-(drone.cruise+(breaking?113:transit)));
   drone.previous=drone.p;
   drone.p=add(drone.p,scale(drone.v,dt));
   drone.p[1]=Math.max(drone.p[1],clearance(drone.p,48));
   const muzzle=add(drone.p,scale(nose,24));
-  if(!forming&&!breaking&&range>360&&range<1120&&dot(nose,norm(toPilot))>.94&&clock>=arena.nextLaunchAt&&arena.missiles.length===0){
+  if(!forming&&!breaking&&range>droneBreakRange+90&&range<2600&&dot(nose,norm(toPilot))>.92&&clock>=arena.nextLaunchAt&&arena.missiles.length===0){
     launchMissile(muzzle,nose);
   }
-  const attackSpeed=585+arena.wave*25, aim=leadDirection(muzzle,pos,pilotVelocity,attackSpeed);
-  if(forming||breaking||range<235||range>850||dot(nose,aim)<.95){
+  const attackSpeed=920+arena.wave*30, aim=leadDirection(muzzle,pos,pilotVelocity,attackSpeed);
+  if(forming||breaking||range<droneBreakRange||range>1830||dot(nose,aim)<.95){
     drone.chargeUntil=null;
     return;
   }
@@ -1407,14 +1417,14 @@ function stepDrone(drone,dt,forward){
   if(drone.chargeUntil===null)drone.chargeUntil=clock+.42;
   if(clock<drone.chargeUntil)return;
   const side=norm(cross(aim,[0,1,0]));
-  for(const offset of [-.029,0,.029]){
-    arena.rounds.push({p:muzzle,v:scale(norm(add(aim,scale(side,offset))),attackSpeed),life:1.75,hostile:true,tracer:true});
+  for(const offset of [-.016,0,.016]){
+    arena.rounds.push({p:muzzle,v:scale(norm(add(aim,scale(side,offset))),attackSpeed),life:2.25,hostile:true,tracer:true});
   }
   drone.chargeUntil=null;
   drone.nextShotAt=clock+1.7-arena.wave*.23;
 }
 function launchMissile(p,forward){
-  arena.missiles.push({p,v:scale(forward,335+arena.wave*22),life:5.6,nextTrailAt:clock,trail:[],decoy:null,attempted:new Set()});
+  arena.missiles.push({p,v:scale(forward,390+arena.wave*22),life:7.4,nextTrailAt:clock,trail:[],decoy:null,attempted:new Set()});
   arena.nextLaunchAt=clock+8.7-arena.wave*.9;
   chime(233);
 }
@@ -1648,7 +1658,7 @@ function simulate(dt){
 function drawMap(){
   const w=mapCanvas.width,h=mapCanvas.height;
   const centerX=wideMap?(world.west+world.east)*.5:pos[0],centerZ=wideMap?(world.north+world.south)*.5:pos[2];
-  const unit=wideMap?Math.min((w-24)/(world.east-world.west),(h-18)/(world.south-world.north)):mode==='intercept'?.061:.046;
+  const unit=wideMap?Math.min((w-24)/(world.east-world.west),(h-18)/(world.south-world.north)):mode==='intercept'?.044:.046;
   const point=p=>[w*.5+(p[0]-centerX)*unit,h*.5+(p[2]-centerZ)*unit];
   map.clearRect(0,0,w,h);
   map.strokeStyle='#72918c2b';map.lineWidth=1;
@@ -1738,6 +1748,19 @@ function markMissile(missile){
     marker.textContent=(top?(vertical>0?'↑ ':'↓ '):horizontal<0?'← ':'→ ')+distance;
   }
 }
+function markLead(target,locked){
+  const marker=$('lead-marker');
+  marker.hidden=true;
+  if(!started||paused||!target||target.range>cannonRange||target.aim<.88)return;
+  const delta=sub(add(pos,scale(target.lead,target.range)),camera.eye),depth=dot(delta,camera.forward);
+  if(depth<5)return;
+  const x=dot(delta,camera.right)/(depth*lens[0]),y=dot(delta,camera.up)/(depth*lens[1]);
+  if(Math.abs(x)>.82||Math.abs(y)>.74)return;
+  marker.style.left=(50+50*x)+'%';
+  marker.style.top=(50-50*y)+'%';
+  marker.classList.toggle('locked',Boolean(locked));
+  marker.hidden=false;
+}
 function updateHud(){
   $('speed').textContent=Math.round(speed*3.6);
   $('altitude').textContent=Math.round(pos[1]);
@@ -1760,6 +1783,7 @@ function updateHud(){
   $('loop-progress').textContent=progress.loopDone?'Выполнено':Math.floor(progress.loop/TAU*100)+'%';
   const {closest,lock}=targetInfo();
   const active=lock||closest;
+  markLead(active,lock);
   const marker=$('marker');
   marker.hidden=true;
   if(active){
@@ -1767,7 +1791,8 @@ function updateHud(){
     const {range}=active;
     const label=range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range)+' м';
     $('objective').textContent=`Дронов в воздухе: ${arena.drones.length}`;
-    $('distance').textContent=active.drone.chargeUntil!==null?'Дрон готовится стрелять':lock?'Цель в прицеле · пробел или клик':'До дрона '+label;
+    $('distance').textContent=active.drone.chargeUntil!==null?'Дрон готовится стрелять':lock?'Цель в прицеле · '+label:
+      range<cannonRange?'Веди прицел к жёлтой метке':'До дрона '+label;
     if(started){
       const depth=Math.max(z,5);
       const x=dot(delta,camera.right)/(depth*lens[0]),y=dot(delta,camera.up)/(depth*lens[1]);
