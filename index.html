@@ -62,6 +62,7 @@
 @media(max-width:760px){.stage.deploying .panel{top:58px;bottom:8px;width:calc(100% - 16px);padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}.stage.deploying .map{flex:0 0 46dvh;min-height:250px;order:1}.stage.deploying .maphead{order:0}#deployment-tools{order:2;overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:10px}#deployment-tools>:is(h2,p,.deployment-step,.deployment-launch){grid-column:1/-1}.deployment-toolset{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}.deployment-toolset .mode{font-size:11px;padding:0 7px}.deployment-squad{padding-top:0;border:0}.deployment-launch{position:sticky;bottom:0;background:#10212bf5;padding:10px 0 0}.deployment-legend{display:none!important}}
 .battle-settings h3{margin:0;font-size:17px;font-weight:600}.battle-settings label{display:grid;gap:5px;font-size:12px;color:#c8dcd6}.battle-settings select{width:100%;min-height:37px;border:1px solid #66877e88;border-radius:7px;padding:7px 9px;background:#18333d;color:#edf6ee;font:inherit;font-size:13px;cursor:pointer}.battle-settings select:focus-visible{outline:2px solid #c4edda;outline-offset:2px}#battle-summary{font-size:11px!important;color:#a9c6bf!important;line-height:1.5!important}.battle-settings{gap:11px}
 @media(max-width:760px){.battle-settings{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:12px}.battle-settings>:is(h3,p,.deployment-buttons){grid-column:1/-1}}
+.stage.battle-running .modes{display:none}.pause #prepare-battle{display:block;margin:14px auto 0}
 </style>
 </head>
 <body>
@@ -105,7 +106,10 @@
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
           <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 3,6 км.</p>
-          <div class="deployment-squad battle-settings"><h3>Настройки боя</h3>
+          <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3>
+            <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
+            <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
+            <label for="battle-time">Время начала<select id="battle-time"><option value="0">Рассвет</option><option value="1">День</option><option value="2">Закат</option><option value="3">Ночь</option></select></label>
             <label for="squad-size">Свои истребители<select id="squad-size"><option value="1">1 · только игрок</option><option value="2">2 · двойка</option><option value="3" selected>3 самолёта</option><option value="4">4 самолёта</option><option value="5">5 самолётов</option><option value="6">6 самолётов</option><option value="8">8 самолётов</option></select></label>
             <label for="battle-formation">Построение<select id="battle-formation"><option value="pair">Ведомый с игроком</option><option value="pairs">Вся группа по парам</option><option value="independent">Все самостоятельно</option></select></label>
             <label for="battle-spacing">Интервал в паре<select id="battle-spacing"><option value="70">Плотный · 70 м</option><option value="130" selected>Обычный · 130 м</option><option value="220">Свободный · 220 м</option></select></label>
@@ -135,7 +139,7 @@
       <div><button class="spacer" tabindex="-1" aria-hidden="true"></button><button data-key="KeyW" aria-label="Поднять нос">↑</button><button class="spacer" tabindex="-1" aria-hidden="true"></button><button data-key="KeyA" aria-label="Вираж влево">←</button><button data-key="KeyS" aria-label="Опустить нос">↓</button><button data-key="KeyD" aria-label="Вираж вправо">→</button><button data-key="KeyQ" aria-label="Бочка влево">Q</button><button data-key="KeyE" aria-label="Бочка вправо">E</button></div>
       <div class="throttle"><button data-key="Space" id="touch-pulse" aria-label="Огонь из пушки">◇</button><button data-key="KeyV" id="touch-missile" aria-label="Пустить ракету">РК</button><button data-key="KeyX" id="touch-decoy" aria-label="Выпустить тепловые ловушки">ЛТЦ</button><button data-key="ShiftLeft" aria-label="Добавить тягу">+</button><button data-key="ControlLeft" aria-label="Убавить тягу">−</button></div>
     </div>
-    <div class="pause" id="pause" hidden><div><h2 id="pause-title">Полёт на паузе</h2><button class="primary" id="resume" type="button">Продолжить</button> <button class="mode" id="reset" type="button">Начать заново</button></div></div>
+    <div class="pause" id="pause" hidden><div><h2 id="pause-title">Полёт на паузе</h2><button class="primary" id="resume" type="button">Продолжить</button> <button class="mode" id="reset" type="button">Начать заново</button><button class="mode" id="prepare-battle" type="button">Завершить бой и настроить новый</button></div></div>
   <footer class="controls">
     <details class="keys"><summary>Управление</summary><div class="keybar" aria-label="Клавиши управления">
       <div class="keygroup"><kbd>Пробел</kbd> / клик · пушка</div>
@@ -943,6 +947,7 @@ let battleSettings={...defaultBattleSettings},draftBattleSettings={...defaultBat
 const allowedSquadSizes=[1,2,3,4,5,6,8];
 let squadSize=3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=3,deploymentWasPaused=false,deploymentWasWide=false;
 let deploymentTool='place',deploymentSelection=-1,deploymentHover=null,deploymentPointer=null,deploymentHistory=[];
+let draftMode='observe',draftQuality=0,draftTime=2;
 let deploymentZoom=1,deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
 let waterTraffic=[];
 const makeFleet=()=>boatRoutes.map(()=>({hull:8,sinking:null}));
@@ -986,12 +991,16 @@ function createArena(){
 function terrainAt(x,z){return Math.max(0,...islands.map(island=>islandHeight(x,z,island)));}
 function batterySite(x,z){
  if(!Number.isFinite(x)||!Number.isFinite(z)||x<world.west||x>world.east||z<world.north||z>world.south)return null;
- const heights=[];
- for(const dx of [-9,0,9])for(const dz of [-9,0,9])heights.push(terrainAt(x+dx,z+dz));
- if(Math.min(...heights)<3||Math.max(...heights)-Math.min(...heights)>8)return null;
- if(defaultGroundUnits.some(unit=>!unit.battery&&Math.hypot(x-unit.p[0],z-unit.p[2])<Math.hypot(unit.width,unit.depth)*.5+14))return null;
- if(scenerySolids.some(object=>Math.abs(x-object.x)<object.w*.5+12&&Math.abs(z-object.z)<object.d*.5+12))return null;
- return {p:[x,Math.max(...heights)+.2,z],base:Math.min(...heights)-.6};
+ const ground=terrainAt(x,z);if(ground<=0)return null;
+ let height=Math.max(ground,...[-9,9].flatMap(dx=>[-9,9].map(dz=>terrainAt(x+dx,z+dz))));
+ // Platforms adapt to slopes and can sit above buildings rather than intersect them.
+ for(const unit of defaultGroundUnits){
+  if(unit.battery)continue;
+  const dx=x-unit.p[0],dz=z-unit.p[2],c=Math.cos(unit.heading),sn=Math.sin(unit.heading);
+  if(Math.abs(dx*c+dz*sn)<unit.width*.5+8&&Math.abs(dz*c-dx*sn)<unit.depth*.5+9)height=Math.max(height,unit.p[1]+unit.height);
+ }
+ for(const object of scenerySolids)if(Math.abs(x-object.x)<object.w*.5+8&&Math.abs(z-object.z)<object.d*.5+9)height=Math.max(height,object.y+object.h);
+ return {p:[x,height+.2,z],base:ground-.6};
 }
 function applyBatteryPositions(positions){
  const structures=defaultGroundUnits.filter(unit=>!unit.battery).map(unit=>({...unit,p:unit.p.slice()}));
@@ -1008,6 +1017,8 @@ function updateDeploymentStatus(message=''){
  $('deploy-undo').disabled=!deploymentHistory.length;
  $('deployment-status').textContent=message||('ПВО: '+deploymentDraft.length+' / 24 · Истребители: '+draftSquadSize);
  $('squad-size').value=String(draftSquadSize);
+ $('battle-mode').value=draftMode;$('battle-quality').value=String(draftQuality);$('battle-time').value=String(draftTime);
+ $('deployment-apply').textContent=draftMode==='observe'?'Начать наблюдение →':'Начать полёт →';
  for(const key of ['formation','spacing','role','air','sam'])$('battle-'+key).value=String(draftBattleSettings[key]);
  $('battle-spacing').disabled=draftBattleSettings.formation==='independent'||draftSquadSize===1;
  const nearby=draftSquadSize>1&&draftBattleSettings.formation!=='independent'?1:0;
@@ -1015,7 +1026,8 @@ function updateDeploymentStatus(message=''){
   nearby?'Один ведомый прикрывает игрока. '+(draftBattleSettings.formation==='pairs'?'Остальные распределяются по парам.':'Остальные действуют самостоятельно.')+' При угрозе ведомый уклоняется и возвращается в строй.':'Все союзники выбирают цели самостоятельно.';
 }
 function openDeployment(){
- if(impact||error){setToast('Дождись окончания повтора');return;}
+ if(started||error)return;
+ if(impact){setToast('Дождись окончания повтора');return;}
  if(deploymentOpen)return;
  deploymentOpen=true;deploymentWasPaused=paused;deploymentWasWide=wideMap;
  deploymentSelection=-1;deploymentHover=null;deploymentPointer=null;deploymentHistory=[];setDeploymentTool('place');
@@ -1023,6 +1035,7 @@ function openDeployment(){
  deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
  paused=true;held.clear();touches.clear();mouseFiring=false;setMouseAim(null);updateAudio(true);
  deploymentDraft=groundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);
+ draftMode=mode;draftQuality=qualityIndex;draftTime=timePeriod(phase);
  draftSquadSize=squadSize;draftBattleSettings={...battleSettings};wideMap=true;syncInstruments();
  $('map-toggle').textContent='Архипелаг';$('map-toggle').setAttribute('aria-pressed',true);
  stage.classList.toggle('map-wide',true);stage.classList.toggle('deploying',true);
@@ -1039,7 +1052,11 @@ function closeDeployment(apply){
  $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';$('map-toggle').setAttribute('aria-pressed',wideMap);
  stage.classList.toggle('deploying',false);stage.classList.toggle('map-wide',wideMap);
  $('deployment-tools').hidden=true;syncInstruments();
- if(apply){resetFlight(true);paused=false;if(!started)start(true);pause(false);}
+ if(apply){
+  mode=draftMode;syncModeControls();setQuality(draftQuality);
+  phase=timePresets[draftTime].phase;timeShift=null;light=lightAt(phase);periodShown=-1;updateTime(0);
+  resetFlight(true);paused=false;start(true);pause(false);
+ }
  else {paused=deploymentWasPaused;if(started)pause(paused);}
  drawMap();stage.focus({preventScroll:true});
 }
@@ -1070,7 +1087,7 @@ function editDeployment(px,py){
  }else{
   if(index>=0){deploymentSelection=index;updateDeploymentStatus('ПВО №'+(index+1)+' · перетащи, чтобы переместить');drawMap();return;}
   if(deploymentDraft.length>=24){updateDeploymentStatus('Максимум 24 батареи. Удали лишнюю установку.');return;}
-  if(!deploymentValid(p)){updateDeploymentStatus('Выбери ровную сушу, вдали от зданий и других ПВО');return;}
+  if(!deploymentValid(p)){updateDeploymentStatus('Выбери сушу. Оставь немного места между установками ПВО');return;}
   rememberDeployment();deploymentDraft.push(p);deploymentSelection=deploymentDraft.length-1;
  }
  updateDeploymentStatus();drawMap();
@@ -3139,12 +3156,22 @@ function advanceTime(){
 }
 function start(prepared=false){
   if(error||started||deploymentOpen)return;
-  if(mode==='observe'&&prepared!==true){openDeployment();return;}
-  started=true;
+  if(prepared!==true){openDeployment();return;}
+  started=true;syncBattleUi();
   if(combatMode())launchWave();
   spawnSquadron();
   $('intro').hidden=true;$('touch').hidden=mode==='observe';$('pause-button').disabled=false;
   stage.focus({preventScroll:true});
+}
+function syncBattleUi(){
+ stage.classList.toggle('battle-running',started);
+ for(const id of ['scenario','quality','time'])$(id).hidden=started;
+}
+function returnToPreparation(){
+ if(error||deploymentOpen)return;
+ started=false;paused=false;impact=null;syncBattleUi();resetFlight(true);
+ $('intro').hidden=false;$('pause').hidden=true;$('touch').hidden=true;$('pause-button').disabled=true;
+ openDeployment();
 }
 function pause(value){
   if(!started||error||deploymentOpen)return;
@@ -3197,13 +3224,7 @@ function respawnObserver(){
   pause(false);
   setToast('Новый самолёт · бой продолжается');
 }
-function setMode(value){
-  if(mode===value){if(value==='observe'&&!started)openDeployment();return;}
-  if(deploymentOpen)closeDeployment(false);
-  const wasCombat=combatMode();
-  mode=value;
-  syncInstruments();
-  directorShot=null;camera=null;
+function syncModeControls(){
   $('intercept').setAttribute('aria-pressed',mode==='intercept');
   $('free').setAttribute('aria-pressed',mode==='free');
   $('observe').setAttribute('aria-pressed',mode==='observe');
@@ -3213,10 +3234,18 @@ function setMode(value){
   $('touch').hidden=mode==='observe'||!started||paused;
   $('touch-decoy').hidden=!combatMode();
   $('mouse').hidden=mode==='observe';
+}
+function setMode(value){
+  if(mode===value){if(value==='observe'&&!started)openDeployment();return;}
+  if(deploymentOpen)closeDeployment(false);
+  const wasCombat=combatMode();
+  mode=value;
+  syncInstruments();
+  directorShot=null;camera=null;
+  syncModeControls();
   held.clear();touches.clear();setMouseAim(null);
   if(mode==='observe'&&!started){start();return;}
   if(impact){resetFlight();pause(false);return;}
-  if(mode==='observe'){openDeployment();return;}
   if(!wasCombat||!combatMode()){arena=createArena();if(started)spawnSquadron();}
   arena.autoFire=false;
   mouseFiring=false;
@@ -3303,6 +3332,7 @@ for(const button of $('touch').querySelectorAll('[data-key]')){
   }
 }
 $('scenario').addEventListener('click',openDeployment);
+$('prepare-battle').addEventListener('click',returnToPreparation);
 $('deployment-apply').addEventListener('click',()=>closeDeployment(true));
 $('deployment-cancel').addEventListener('click',()=>closeDeployment(false));
 for(const tool of ['place','pan','delete'])$('deploy-'+tool).addEventListener('click',()=>{setDeploymentTool(tool);drawMap();});
@@ -3312,15 +3342,25 @@ $('deployment-plus').addEventListener('click',()=>zoomDeployment(.5,.5,-1));
 $('deployment-overview').addEventListener('click',()=>{deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];drawMap();});
 $('sam-clear').addEventListener('click',()=>{rememberDeployment();deploymentDraft=[];deploymentSelection=-1;updateDeploymentStatus();drawMap();});
 $('sam-default').addEventListener('click',()=>{rememberDeployment();deploymentSelection=-1;deploymentDraft=defaultGroundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);updateDeploymentStatus();drawMap();});
-$('squad-size').addEventListener('change',()=>{const value=Number($('squad-size').value);if(allowedSquadSizes.includes(value))draftSquadSize=value;updateDeploymentStatus();});
+$('squad-size').addEventListener('change',()=>{if(!deploymentOpen||started)return;const value=Number($('squad-size').value);if(allowedSquadSizes.includes(value))draftSquadSize=value;updateDeploymentStatus();});
+for(const key of ['mode','quality','time'])$('battle-'+key).addEventListener('change',()=>{
+ if(!deploymentOpen||started)return;
+ const value=$('battle-'+key).value;
+ if(key==='mode'&&['observe','intercept','free'].includes(value))draftMode=value;
+ if(key==='quality'&&qualityOptions[Number(value)])draftQuality=Number(value);
+ if(key==='time'&&timePresets[Number(value)])draftTime=Number(value);
+ updateDeploymentStatus();
+});
 for(const key of ['formation','spacing','role','air','sam'])$('battle-'+key).addEventListener('change',()=>{
+ if(!deploymentOpen||started)return;
  draftBattleSettings=normalizeBattleSettings({...draftBattleSettings,[key]:$('battle-'+key).value});updateDeploymentStatus();
 });
 for(const [id,tempo] of [['calm','low'],['normal','standard'],['intense','high']])$('battle-'+id).addEventListener('click',()=>{
+ if(!deploymentOpen||started)return;
  draftBattleSettings={...draftBattleSettings,air:tempo,sam:tempo};updateDeploymentStatus();
 });
 $('start').addEventListener('click',start);
-$('time').addEventListener('click',advanceTime);
+$('time').addEventListener('click',()=>{if(!started)advanceTime();});
 $('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
 $('map-toggle').addEventListener('click',toggleMap);
@@ -3373,9 +3413,9 @@ $('pause-button').addEventListener('click',()=>pause(!paused));
 $('resume').addEventListener('click',()=>pause(false));
 $('reset').addEventListener('click',()=>{resetFlight(true);pause(false);});
 $('instruments').addEventListener('click',toggleInstruments);
-$('intercept').addEventListener('click',()=>setMode('intercept'));
-$('free').addEventListener('click',()=>setMode('free'));
-$('observe').addEventListener('click',()=>setMode('observe'));
+$('intercept').addEventListener('click',()=>{if(!started)setMode('intercept');});
+$('free').addEventListener('click',()=>{if(!started)setMode('free');});
+$('observe').addEventListener('click',()=>{if(!started)setMode('observe');});
 $('observer-free').addEventListener('click',()=>{
   selectObserverView(inFreeCamera()?0:2);
   stage.focus({preventScroll:true});
@@ -3392,7 +3432,7 @@ try{
   const saved=Number(window.localStorage?.getItem('lyra-graphics'));
   if(Number.isInteger(saved)&&qualityOptions[saved])setQuality(saved);
 }catch{}
-$('quality').addEventListener('click',()=>setQuality((qualityIndex+1)%qualityOptions.length));
+$('quality').addEventListener('click',()=>{if(!started)setQuality((qualityIndex+1)%qualityOptions.length);});
 if(!stage.requestFullscreen||document.fullscreenEnabled===false)$('full').hidden=true;
 async function toggleFullscreen(){
   if($('full').hidden)return;
