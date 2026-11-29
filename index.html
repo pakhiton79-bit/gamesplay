@@ -140,9 +140,12 @@ const islands = [
   [5120,3700,1650,900,353,'harbor'],[1790,4870,1910,1220,486],
   [-1190,5830,790,580,39,'atoll']
 ];
+const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[2,3,4];
 const roundSpeed=1220;
 const cruiseSpeed=176;
+const missileScale=.34;
+const missileTail=7*missileScale;
 const impactContact=.32;
 const impactLength=1.65;
 const missileImpactLength=2.75;
@@ -450,8 +453,37 @@ function buildTerrain(terrainIslands=islands){
       face(a,b,c);
       face(c,b,d);
     }
+    appendVegetation(out,island);
   }
   return out;
+}
+function appendVegetation(out,island){
+  const [cx,cz,rx,rz,,profile]=island;
+  if(profile==='volcano')return;
+  let state=(Math.trunc(cx*93+cz*71)>>>0)||7,placed=0;
+  const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  const bark=rgba(0x76614c), needles=rgba(0x315f4d), sunlit=rgba(0x537f59);
+  for(let attempt=0;attempt<265&&placed<(profile==='atoll'?33:76);attempt++){
+    const x=cx+(random()*2-1)*rx,z=cz+(random()*2-1)*rz;
+    const y=islandHeight(x,z,island);
+    if(y<(profile==='atoll'?4:9)||y>275||Math.abs(islandHeight(x+7,z,island)-y)>6||
+      Math.abs(islandHeight(x,z+7,island)-y)>6)continue;
+    const palm=profile==='atoll'||(profile==='harbor'&&y<29),h=8+random()*12;
+    function ring(radius,height,a){
+      return [x+Math.cos(a)*radius,y+height,z+Math.sin(a)*radius];
+    }
+    for(let i=0;i<5;i++){
+      const a=i*TAU/5,b=(i+1)*TAU/5;
+      triangle(out,ring(.58,0,b),ring(.58,0,a),ring(.3,h*.68,a),bark);
+      if(palm){
+        triangle(out,[x,y+h*.83,z],ring(h*.47,h*.63,a),ring(h*.31,h*.75,b),i%2?needles:sunlit);
+        triangle(out,[x,y+h*.86,z],ring(h*.43,h*.62,a),ring(h*.25,h*.67,a-.41),needles);
+      }else{
+        triangle(out,ring(h*.30,h*.32,b),ring(h*.30,h*.32,a),[x,y+h,z],i%2?needles:sunlit);
+      }
+    }
+    placed++;
+  }
 }
 const landmarks=[
   {name:'Маяк',x:-440,z:-535},
@@ -469,10 +501,26 @@ const harborDock=(()=>{
   while(x<1340&&islandHeight(x,z,islands[1])<3)x+=5;
   return {x,z};
 })();
+const boatRoutes=[
+  {x:190,z:560,rx:245,rz:740,rate:.019,phase:4.7},
+  {x:430,z:-1210,rx:170,rz:242,rate:.046,phase:1.7},
+  {x:-25,z:-1920,rx:240,rz:249,rate:.041,phase:2.4},
+  {x:-4300,z:1020,rx:555,rz:456,rate:.017,phase:5.8},
+  {x:4930,z:1810,rx:530,rz:557,rate:.017,phase:.6},
+  {x:1990,z:-11480,rx:540,rz:365,rate:.020,phase:3.5}
+];
+const flocks=[
+  [-410,110,-250,196,107,.34],[462,80,-886,235,142,.28],
+  [360,74,-2090,198,156,.31],[-4230,116,2620,310,256,.22],
+  [5880,105,900,264,218,.27],[3600,130,-9850,286,235,.23]
+];
+const scenerySolids=[];
 function buildLandmarks(lights){
   const out=[];
+  scenerySolids.length=0;
   const stone=rgba(0xddd2b8),red=rgba(0x9a4941),iron=rgba(0x47565a),wood=rgba(0x9e7961);
   function box(x,y,z,w,h,d,color){
+    scenerySolids.push({x,y,z,w,h,d});
     const a=[x-w*.5,y,z-d*.5],b=[x+w*.5,y,z-d*.5],c=[x+w*.5,y,z+d*.5],e=[x-w*.5,y,z+d*.5];
     const top=p=>add(p,[0,h,0]);
     for(const [p,q] of [[b,a],[c,b],[e,c],[a,e]])quad(out,p,q,top(q),top(p),color);
@@ -494,6 +542,7 @@ function buildLandmarks(lights){
   tower(out,beacon.x,floor+43,beacon.z,11,11,3,iron);
   tower(lights,beacon.x,floor+46,beacon.z,7,7,8,rgba(0xffd396));
   tower(out,beacon.x,floor+54,beacon.z,11,.5,10,red);
+  scenerySolids.push({x:beacon.x,y:floor,z:beacon.z,w:21,h:64,d:21});
   const {x:dockX,z:dockZ}=harborDock;
   box(dockX-89,4,dockZ,188,5,30,wood);
   for(let i=0;i<6;i++)for(const side of [-1,1]){
@@ -555,7 +604,50 @@ function buildMissile(){
     const a=i*TAU/4,p=(r,z)=>[Math.cos(a)*r,Math.sin(a)*r,z];
     triangle(out,p(.9,1),p(3.4,6),p(.9,6),rgba(0xb9b6ac));
   }
+  for(let i=0;i<out.length;i+=10){
+    for(let axis=0;axis<3;axis++)out[i+axis]*=missileScale;
+  }
   return out;
+}
+function buildBoat(){
+  const out=[];
+  const hull=rgba(0x47636b),lower=rgba(0x8e4840),deck=rgba(0xe1cfad);
+  const outline=[[0,0,-22],[-6,0,-12],[-6.6,0,12],[-4.6,0,20],[4.6,0,20],[6.6,0,12],[6,0,-12]];
+  const top=outline.map(p=>add(p,[0,3.0,0]));
+  const bottom=outline.map(([x,,z])=>[x*.72,-1.05,z*.93]);
+  for(let i=0;i<outline.length;i++){
+    const j=(i+1)%outline.length;
+    quad(out,bottom[j],bottom[i],top[i],top[j],i%3===0?lower:hull);
+    triangle(out,[0,3,0],top[i],top[j],deck);
+  }
+  foil(out,[[-4,6,-7],[-4,6,8],[4,6,8],[4,6,-7]],[0,5,0],rgba(0xe3d8c6),hull,rgba(0xb8c4bd));
+  quad(out,[-3.25,5.8,-7.03],[3.25,5.8,-7.03],[3.25,7.3,-7.03],[-3.25,7.3,-7.03],rgba(0x537a86));
+  for(const x of [-3.7,3.7])quad(out,[x,5.4,-5],[x,5.4,5],[x,7.0,5],[x,7.0,-5],rgba(0x8aabae));
+  foil(out,[[-1.6,10,-1],[-1.6,10,3],[1.6,10,3],[1.6,10,-1]],[0,3.6,0],rgba(0x614b40),hull,lower);
+  return out;
+}
+function buildBirds(){
+  const body=[];
+  tube(body,[[0,0,-1.9,.03,.03],[0,0,-.75,.26,.30],[0,0,.65,.32,.24],[0,0,1.8,.05,.07]],
+    [rgba(0xc8c3af),rgba(0xf0e5d4),rgba(0x777b86)],7);
+  const wings=[-1,1].map(side=>{
+    const wing=[];
+    const root=[0,0,-.35],elbow=[1.75*side,.16,-.95],tip=[4.5*side,.02,.66],edge=[1.51*side,.04,.96];
+    triangle(wing,root,elbow,edge,rgba(0xe8e9e3));
+    triangle(wing,elbow,tip,edge,rgba(0xb6c1c4));
+    triangle(wing,tip,[3.15*side,.08,.03],[3.1*side,.04,.80],rgba(0x5f6974));
+    return buffer(wing);
+  });
+  return {body:buffer(body),wings};
+}
+function boatState(route,t){
+  const a=route.phase+route.rate*t;
+  const x=route.x+Math.cos(a)*route.rx,z=route.z+Math.sin(a)*route.rz;
+  const dx=-Math.sin(a)*route.rx,dz=Math.cos(a)*route.rz;
+  return {p:[x,.06+Math.sin(t*2.1+a)*.26,z],yaw:Math.atan2(dx,-dz)};
+}
+function updateWaterTraffic(){
+  waterTraffic=boatRoutes.map(route=>boatState(route,clock));
 }
 function buildWreck(jet,lights){
   const centers=[[-5,0,1],[5,0,1],[0,0,5],[0,0,-5],[0,0,0]];
@@ -604,6 +696,7 @@ const lens=[1,.57];
 const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=cruiseSpeed, throttle=.5, airDistance=0;
 let wideMap=false,lastCoastEye=null;
+let waterTraffic=[];
 let mode='intercept', cameraMode=0, started=false, paused=false, error=false;
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
 let camera, trails=[[],[]], audio;
@@ -615,7 +708,7 @@ let impact=null;
 let renderScale=1,frameAverage=1/60,qualityTime=0;
 
 function createArena(){
-  return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],
+  return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],surfaceHits:[],
     nextWaveAt:null,nextRoundAt:0,queuedShotUntil:-1,nextLaunchAt:0,nextFlareAt:0,flareVolley:0,flarePair:0,shot:0,
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false};
 }
@@ -629,11 +722,12 @@ function initializeGraphics(){
   return {
     sky,mesh,screen,terrain:islands.map(island=>({island,data:buffer(buildTerrain([island]))})),
     landmarks:buffer(buildLandmarks(landmarkLights)),landmarkLights:buffer(landmarkLights),
+    boat:buffer(buildBoat()),birds:buildBirds(),
     jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
     round:buffer(buildBolt(0xe5c9a1,.53,19)), tracer:buffer(buildBolt(0xffdfaa,.71,30)),
     enemyTracer:buffer(buildBolt(0xffa071,.72,24)),
-    missile:buffer(buildMissile()), missileFire:buffer(buildBolt(0xff8d50,2.5,23)),
+    missile:buffer(buildMissile()),missileFire:buffer(buildBolt(0xff8d50,.85,8)),
     spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xffab62,2.1,4,true)),
     glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),
     spray:buffer(buildGlare(0xb2e9ed)),dust:buffer(buildGlare(0xb58a66)),
@@ -749,10 +843,57 @@ function directionAxes(vector){
   const forward=norm(vector),right=norm(cross(forward,[0,1,0]));
   return length(right)>.01?[right,cross(right,forward),scale(forward,-1)]:jetAxes(0,forward[1]>0?Math.PI/2:-Math.PI/2,0);
 }
+function renderWaterTraffic(){
+  for(let i=0;i<waterTraffic.length;i++){
+    const boat=waterTraffic[i];
+    if(length(sub(boat.p,camera.eye))>6450)continue;
+    draw(graphics.boat,boat.p,jetAxes(boat.yaw,0,Math.sin(clock*1.34+i)*.025));
+  }
+}
+function renderBoatWakes(){
+  for(let i=0;i<waterTraffic.length;i++){
+    if(length(sub(waterTraffic[i].p,camera.eye))>4600)continue;
+    for(const sign of [-1,1]){
+      const points=[];
+      for(let j=0;j<27;j++){
+        const age=j*.33,{p,yaw}=boatState(boatRoutes[i],clock-age);
+        const spread=sign*(5.7+age*1.2);
+        const x=p[0]-Math.sin(yaw)*20+Math.cos(yaw)*spread;
+        const z=p[2]+Math.cos(yaw)*20+Math.sin(yaw)*spread;
+        points.push({position:[x,.16,z],born:clock-age});
+      }
+      renderTrail(points,9,[.76,.91,.91],.35,.14,.56);
+    }
+  }
+}
+function renderFlocks(){
+  for(let i=0;i<flocks.length;i++){
+    const [x,y,z,rx,rz,rate]=flocks[i];
+    const a=clock*rate*.16+i*1.37;
+    const center=[x+Math.cos(a)*rx,y+Math.sin(a*2)*16,z+Math.sin(a)*rz];
+    if(length(sub(center,camera.eye))>2650)continue;
+    const heading=Math.atan2(-Math.sin(a)*rx,-Math.cos(a)*rz);
+    const flight=jetAxes(heading,.035,.18*Math.sin(a));
+    for(let j=0;j<5;j++){
+      const side=j%2?1:-1;
+      const offset=[(j===0?0:side*(9+Math.floor(j/2)*9)),Math.sin(clock*1.5+j)*2.4,j*7];
+      const point=add(center,localVector(offset,flight));
+      point[1]=Math.max(point[1],surfaceHeight(point)+21);
+      draw(graphics.birds.body,point,flight,1);
+      const flap=Math.sin(clock*8.5+j*.77)*(.33+.26*Math.sin(clock*1.16+i+j));
+      for(let wing=0;wing<2;wing++){
+        const axes=jetAxes(heading,.035,wing?flap:-flap);
+        draw(graphics.birds.wings[wing],point,axes,1);
+      }
+    }
+  }
+}
 function renderEffects(){
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
+  renderBoatWakes();
+  renderSurfaceHits();
   for(const trail of trails)renderTrail(trail,2.75,[.82,.89,.88],.10,.42,.17);
   for(const round of arena.rounds){
     const [right,up,back]=directionAxes(round.v);
@@ -763,10 +904,9 @@ function renderEffects(){
   }
   for(const missile of arena.missiles){
     const axes=directionAxes(missile.v);
-    const size=clamp(length(sub(camera.eye,missile.p))*.0027,1,2.75);
-    draw(graphics.missile,missile.p,axes.map(axis=>scale(axis,size)));
-    const tail=add(missile.p,scale(axes[2],8*size));
-    renderTrail([{position:tail,born:clock},...missile.trail],1.25,[.94,.84,.72],.85,2.15,.52);
+    draw(graphics.missile,missile.p,axes);
+    const tail=add(missile.p,scale(axes[2],missileTail));
+    renderTrail([{position:tail,born:clock},...missile.trail],1.12,[.94,.84,.72],.33,1.22,.45);
   }
   for(const spark of arena.sparks){
     draw(graphics.spark,spark.p,directionAxes(spark.v),1,Math.min(1,spark.life*3.4));
@@ -774,8 +914,8 @@ function renderEffects(){
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
   for(const missile of arena.missiles){
     const axes=directionAxes(missile.v);
-    const tail=add(missile.p,scale(axes[2],8));
-    const radius=Math.max(4.2,length(sub(camera.eye,tail))*.0105);
+    const tail=add(missile.p,scale(axes[2],missileTail));
+    const radius=clamp(length(sub(camera.eye,tail))*.0032,1.5,3.8);
     draw(graphics.missileFire,tail,axes,1);
     renderGlare(graphics.glare,tail,radius,.78);
     renderGlare(graphics.whiteGlare,tail,radius*.45,.85);
@@ -820,6 +960,46 @@ function renderAirflow(){
     flowContext.lineTo(width*.5+dx*(r+streak),height*.52+dy*(r+streak));
     flowContext.stroke();
   }
+}
+function renderSurfaceHits(){
+  for(const hit of arena.surfaceHits){
+    const delta=sub(hit.p,camera.eye);
+    if(dot(delta,camera.forward)<1||length(delta)>5000)continue;
+    const t=clock-hit.at,power=hit.heavy?2.9:1,water=hit.kind==='water';
+    const cloud=water?graphics.spray:hit.kind==='object'?graphics.blastSmoke:graphics.dust;
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    for(let i=0;i<(hit.heavy?11:5);i++){
+      const a=i*2.399963,spread=(3.3+i%4*2.4)*t*power;
+      const up=(9+i%5*3.2)*t*power-(water?21:8)*t*t;
+      if(up<0)continue;
+      const p=add(hit.p,[Math.cos(a)*spread,up,Math.sin(a)*spread]);
+      const radius=(water?.65:1.3)*power+t*(water?2.3:4.1)*power;
+      renderGlare(cloud,p,radius,smooth(0,.065,t)*Math.max(0,.64-t*(water?.58:.37)));
+    }
+    if(water){
+      const ring=[];
+      for(let j=0;j<=22;j++){
+        const a=j*TAU/22,radius=.65+t*12*power;
+        ring.push({position:add(hit.p,[Math.cos(a)*radius,0,Math.sin(a)*radius]),born:hit.at});
+      }
+      renderTrail(ring,hit.heavy?1.68:.73,[.72,.91,.94],.3*power,t*.33,.58);
+    }
+    if(!water||hit.heavy){
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+      const flash=Math.exp(-t*(hit.heavy?7:23));
+      const flare=add(hit.p,[0,.55+2*t,0]);
+      renderGlare(graphics.glare,flare,(hit.heavy?7:1.1)+t*8,flash);
+      renderGlare(graphics.whiteGlare,flare,hit.heavy?3.6:.66,flash);
+      for(let i=0;i<(hit.heavy?12:4);i++){
+        const a=i*2.399963,v=[Math.cos(a)*13*power,(10+i%4*3)*power,Math.sin(a)*13*power];
+        const p=add(add(hit.p,scale(v,t)),[0,-t*t*25,0]);
+        if(p[1]<hit.p[1])continue;
+        const axes=directionAxes(v).map(axis=>scale(axis,hit.heavy?.68:.28));
+        draw(graphics.spark,p,axes,1,Math.max(0,1-2.8*t));
+      }
+    }
+  }
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 }
 function updateCoastUniforms(eye){
   if(lastCoastEye&&Math.hypot(eye[0]-lastCoastEye[0],eye[2]-lastCoastEye[2])<190)return;
@@ -888,15 +1068,15 @@ function renderImpactEffects(){
       gl.enable(gl.BLEND);
       gl.depthMask(false);
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-      const tail=add(p,scale(axes[2],8));
+      const tail=add(p,scale(axes[2],missileTail));
       const wake=Array.from({length:13},(_,i)=>({
-        position:add(replayProjectile(progress-i*.029),scale(axes[2],8)),born:clock-i*.047
+        position:add(replayProjectile(progress-i*.029),scale(axes[2],missileTail)),born:clock-i*.047
       }));
-      renderTrail(wake,.7,[.87,.76,.68],.83,3.2,.73);
+      renderTrail(wake,.7,[.87,.76,.68],.37,1.35,.55);
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
       draw(graphics.missileFire,tail,axes,1);
-      renderGlare(graphics.glare,tail,8.1,.92);
-      renderGlare(graphics.whiteGlare,tail,3.9,.87);
+      renderGlare(graphics.glare,tail,2.75,.86);
+      renderGlare(graphics.whiteGlare,tail,1.3,.87);
       gl.depthMask(true);
     }
     return;
@@ -931,6 +1111,7 @@ function renderImpactEffects(){
   gl.depthMask(true);
 }
 function render(axes){
+  updateWaterTraffic();
   const dpr=Math.min(devicePixelRatio||1,1.65,1550/canvas.clientWidth)*renderScale;
   const width=Math.max(1,Math.round(canvas.clientWidth*dpr)),height=Math.max(1,Math.round(canvas.clientHeight*dpr));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
@@ -960,6 +1141,8 @@ function render(axes){
   }
   draw(graphics.landmarks,[0,0,0],identity);
   draw(graphics.landmarkLights,[0,0,0],identity,1);
+  renderWaterTraffic();
+  renderFlocks();
   if(impact&&impact.elapsed>=impact.contact){
     renderWreck();
   }else if(impact||cameraMode!==2){
@@ -1048,19 +1231,50 @@ function clearance(point,margin){
   for(const island of islands)floor=Math.max(floor,islandHeight(point[0],point[2],island)+margin);
   return floor;
 }
-function surfaceHeight(point){
+function surfaceHeight(point,details){
   const [x,,z]=point;
   let height=0;
   for(const island of islands)height=Math.max(height,islandHeight(x,z,island));
-  const beacon=landmarks[0];
-  if(Math.hypot(x-beacon.x,z-beacon.z)<11){
-    height=Math.max(height,islandHeight(beacon.x,beacon.z,islands[0])+64);
+  let kind=height>0?'ground':'water';
+  for(const object of scenerySolids){
+    const top=object.y+object.h;
+    if(top>height&&Math.abs(x-object.x)<=object.w*.5&&Math.abs(z-object.z)<=object.d*.5){
+      height=top;
+      kind='object';
+    }
   }
-  if(x>=harborDock.x-183&&x<=harborDock.x+5&&Math.abs(z-harborDock.z)<15)height=Math.max(height,9);
+  if(height<12)for(const boat of waterTraffic){
+    const dx=x-boat.p[0],dz=z-boat.p[2];
+    if(Math.abs(dx)>24||Math.abs(dz)>24)continue;
+    const side=Math.abs(Math.cos(boat.yaw)*dx+Math.sin(boat.yaw)*dz);
+    const along=-Math.sin(boat.yaw)*dx+Math.cos(boat.yaw)*dz;
+    const top=boat.p[1]+(side<4&&along>-8&&along<8?8.5:3.1);
+    if(top>height&&side<6.5&&along>-21&&along<19){height=top;kind='object';}
+  }
+  if(details)details.kind=kind;
   return height;
 }
+function projectileSurfaceHit(from,to){
+  if(Math.min(from[1],to[1])>surfaceCeiling)return null;
+  const segment=sub(to,from),steps=Math.max(1,Math.ceil(length(segment)/2.8));
+  const details={};
+  for(let i=1;i<=steps;i++){
+    const t=i/steps,end=add(from,scale(segment,t));
+    const height=surfaceHeight(end,details);
+    if(end[1]>height)continue;
+    const p=details.kind==='object'?add(end,scale(norm(segment),-.80)):[end[0],height+.22,end[2]];
+    return {p,end,t,kind:details.kind};
+  }
+  return null;
+}
+function addSurfaceHit(hit,heavy){
+  const {p,kind}=hit;
+  arena.surfaceHits.push({p,kind,heavy,at:clock});
+  if(arena.surfaceHits.length>46)arena.surfaceHits.shift();
+  if(heavy&&length(sub(p,pos))<1000)playCombatSound(true);
+}
 function surfaceCollision(previous,next,axes){
-  if(Math.min(previous[1],next[1])>830)return null;
+  if(Math.min(previous[1],next[1])>surfaceCeiling)return null;
   const probes=[[0,-1.6,0],[0,0,-8.6],[7.4,-.35,2.4],[-7.4,-.35,2.4],[0,-.6,5.9]]
     .map(probe=>localVector(probe,axes));
   const steps=Math.max(1,Math.ceil(length(sub(next,previous))/2.2));
@@ -1280,9 +1494,15 @@ function stepMissiles(dt,previous){
   }
   arena.decoys=arena.decoys.filter(decoy=>{
     recordTrail(decoy,decoy.p,.38,.033);
+    const previous=decoy.p;
     decoy.p=add(decoy.p,scale(decoy.v,dt));
     decoy.v=add(scale(decoy.v,1-dt*.40),[0,-dt*21,0]);
     decoy.life-=dt;
+    const contact=projectileSurfaceHit(previous,decoy.p);
+    if(contact){
+      addSurfaceHit(contact,false);
+      decoy.life=0;
+    }
     return decoy.life>0;
   });
   arena.missiles=arena.missiles.filter(missile=>{
@@ -1290,16 +1510,18 @@ function stepMissiles(dt,previous){
     tryFlare(missile,heading);
     const objective=missile.decoy?.p??pos;
     const want=norm(sub(objective,before));
-    recordTrail(missile,add(before,scale(heading,-8)),1.25,.041);
+    recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
     missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:2.15)))),length(missile.v));
     missile.p=add(before,scale(missile.v,dt));
     missile.life-=dt;
+    const surface=projectileSurfaceHit(before,missile.p),end=surface?.end??missile.p;
     if(missile.decoy){
-      if(missile.decoy.life<=0||contacts(before,missile.p,objective,objective,31)){burst(objective,true);return false;}
-    }else if(contacts(before,missile.p,previous,pos,22)){
+      if(missile.decoy.life<=0||contacts(before,end,objective,objective,31)){burst(objective,true);return false;}
+    }else if(contacts(before,end,previous,surface?blend(previous,pos,surface.t):pos,22)){
       damagePlayer(45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
     }
-    return missile.life>0&&missile.p[1]>clearance(missile.p,0);
+    if(surface){addSurfaceHit(surface,true);return false;}
+    return missile.life>0;
   });
 }
 function burst(p,hostile){
@@ -1314,12 +1536,40 @@ function contacts(from,to,actorFrom,actorTo,radius){
   const t=clamp(-dot(offset,step)/Math.max(.001,dot(step,step)),0,1);
   return length(add(offset,scale(step,t)))<radius;
 }
+function stepRounds(dt,previous){
+  const remaining=[];
+  for(const round of arena.rounds){
+    const from=round.p;
+    round.p=add(from,scale(round.v,dt));
+    round.life-=dt;
+    const surface=projectileSurfaceHit(from,round.p),end=surface?.end??round.p;
+    if(round.hostile&&contacts(from,end,previous,surface?blend(previous,pos,surface.t):pos,16)){
+      damagePlayer(15,'Попадание по щиту · смени курс',round,'round');
+      burst(round.p,true);
+      if(impact)break;
+      continue;
+    }
+    if(!round.hostile){
+      const hit=arena.drones.find(drone=>drone.charge>0&&contacts(from,end,drone.previous,surface?blend(drone.previous,drone.p,surface.t):drone.p,19));
+      if(hit){
+        hit.charge--;
+        burst(round.p,hit.charge>0);
+        if(!hit.charge)chime(392);
+        continue;
+      }
+    }
+    if(surface)addSurfaceHit(surface,false);
+    else if(round.life>0)remaining.push(round);
+  }
+  arena.rounds=remaining;
+}
 function stepArena(dt,forward,previous){
+  arena.surfaceHits=arena.surfaceHits.filter(hit=>clock-hit.at<(hit.heavy?1.68:.73));
   arena.sparks=arena.sparks.filter(spark=>{
     spark.p=add(spark.p,scale(spark.v,dt));spark.life-=dt;
     return spark.life>0;
   });
-  if(arena.finished)return;
+  if(arena.finished){stepRounds(dt,previous);return;}
   if(arena.nextWaveAt!==null&&clock>=arena.nextWaveAt){
     arena.wave++;
     arena.shield=Math.min(100,arena.shield+22);
@@ -1338,29 +1588,7 @@ function stepArena(dt,forward,previous){
   if(firing||clock<=arena.queuedShotUntil)fireCannon();
   stepMissiles(dt,previous);
   if(impact)return;
-  const remaining=[];
-  for(const round of arena.rounds){
-    const from=round.p;
-    round.p=add(from,scale(round.v,dt));
-    round.life-=dt;
-    if(round.hostile&&contacts(from,round.p,previous,pos,16)){
-      damagePlayer(15,'Попадание по щиту · смени курс',round,'round');
-      burst(round.p,true);
-      if(impact)break;
-      continue;
-    }
-    if(!round.hostile){
-      const hit=arena.drones.find(drone=>drone.charge>0&&contacts(from,round.p,drone.previous,drone.p,19));
-      if(hit){
-        hit.charge--;
-        burst(round.p,hit.charge>0);
-        if(!hit.charge)chime(392);
-        continue;
-      }
-    }
-    if(round.life>0&&round.p[1]>0)remaining.push(round);
-  }
-  arena.rounds=remaining;
+  stepRounds(dt,previous);
   arena.drones=arena.drones.filter(drone=>drone.charge>0);
   if(!impact&&!arena.drones.length&&arena.nextWaveAt===null){
     arena.rounds=arena.rounds.filter(round=>!round.hostile);
@@ -1368,7 +1596,6 @@ function stepArena(dt,forward,previous){
     arena.decoys=[];
     if(arena.wave+1===waveSizes.length){
       arena.finished=true;
-      arena.rounds=[];
       setToast('Все три волны пройдены');
       chime(523.25);
     }else{
@@ -1379,6 +1606,7 @@ function stepArena(dt,forward,previous){
 }
 function simulate(dt){
   if(impact)return;
+  updateWaterTraffic();
   const keyboardTurn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
   const lateral=keyboardTurn||(mouseAim?.[0]??0);
   const elevator=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
@@ -1469,6 +1697,11 @@ function drawMap(){
     const [x,y]=point(missile.p);
     map.fillStyle='#ff724d';
     map.fillRect(clamp(x,5,w-5)-3,clamp(y,5,h-5)-3,6,6);
+  }
+  map.fillStyle='#80c5c6';
+  for(const boat of waterTraffic){
+    const [x,y]=point(boat.p);
+    if(x>=5&&x<=w-5&&y>=5&&y<=h-5)map.fillRect(x-2.5,y-1.5,5,3);
   }
   const [pilotX,pilotY]=point(pos);
   map.save();map.translate(clamp(pilotX,8,w-8),clamp(pilotY,8,h-8));map.rotate(yaw);
