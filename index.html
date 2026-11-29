@@ -2104,7 +2104,7 @@ function fireCannon(){
   arena.rounds.push({p,v:scale(aim,roundSpeed),life:1.94,hostile:false,tracer:shot%3===0});
   arena.queuedShotUntil=-1;
   arena.nextRoundAt=clock+.083;
-  arena.heat=clamp(arena.heat+.065,0,1);
+  arena.heat=clamp(arena.heat+(mode==='observe'?.065:.045),0,1);
   arena.jammed=arena.heat>=1;
   arena.muzzleUntil=clock+.035;
   playCombatSound();
