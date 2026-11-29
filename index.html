@@ -917,7 +917,7 @@ function createArena(){
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false,
     playerMissiles:4,nextPlayerMissileAt:0,nextGroundAt:0,autoTarget:null,autoFire:false,
     autoFlareAt:0,autoEvadeUntil:0,autoEvadeSide:1,autoRestartAt:Infinity,
-    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10};
+    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null};
 }
 
 function initializeGraphics(){
@@ -1059,7 +1059,20 @@ function viewObserver(axes,dt){
     eye=add(pos,[Math.sin(a)*Math.cos(orbit.pitch)*r,Math.sin(orbit.pitch)*r,-Math.cos(a)*Math.cos(orbit.pitch)*r]);
     look=pos;
   }else{
-    const old=directorShot;
+    let old=directorShot;
+    const event=arena.directorImpact;
+    if(event&&clock-event.at<2&&(!old?.infrastructure||clock-old.at>=1.4)){
+      arena.directorImpact=null;
+      if(old?.infrastructure&&length(sub(old.p,event.p))<120&&clock-old.at<5){
+        // A burst on one site stays in one shot instead of cutting on every round.
+        directorUntil=Math.min(old.at+6,clock+3.2);
+      }else{
+        directorShot={p:event.p.slice(),style:1,at:clock,blast:true,infrastructure:true,radius:event.radius};
+        directorUntil=clock+3.8;
+        old=directorShot;
+        cut=true;
+      }
+    }
     const expiredRocket=old?.rocket&&!arena.missiles.includes(old.rocket);
     const lostTarget=old?.target&&(old.target.drone?old.target.drone.charge<=0:!liveSurface(old.target));
     if(!old||clock>=directorUntil||expiredRocket||lostTarget){
@@ -1078,7 +1091,7 @@ function viewObserver(axes,dt){
     const target=shot.target?.drone?.charge>0?shot.target.drone.p:shot.target?liveSurface(shot.target)?.p:null;
     const subject=shot.jet?pos:shot.rocket?.p??target??shot.p;
     const age=clock-(shot.at??clock);
-    const radius=shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.drone?110:shot.target?.asset?230:180;
+    const radius=shot.radius??(shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.drone?110:shot.target?.asset?230:180);
     const a=(shot.jet?yaw:shot.style*1.7)+age*.045;
     const height=shot.style===3?radius*.95:radius*.30;
     eye=add(subject,[Math.cos(a)*radius,height,Math.sin(a)*radius]);
@@ -1733,10 +1746,11 @@ function addSurfaceHit(hit,heavy){
 }
 function projectileImpact(hit,heavy){
   const {p}=hit, damage=heavy?9:1;
-  let destroyed=0,lastName='';
+  let destroyed=0,lastName='',infrastructurePoint=null;
   const inBlast=point=>heavy&&Math.hypot(point[0]-p[0],point[2]-p[2])<=blastRadius&&Math.abs(point[1]-p[1])<48;
   function damageStructure(state,point,name){
     if(!state||state.hp<=0)return;
+    if(!infrastructurePoint||length(sub(point,p))<length(sub(infrastructurePoint,p)))infrastructurePoint=point;
     state.hp=Math.max(0,state.hp-damage);
     if(state.hp)return;
     state.at=clock;
@@ -1763,6 +1777,13 @@ function projectileImpact(hit,heavy){
   }
   if(destroyed)setToast(destroyed>1?`Уничтожено целей: ${destroyed}`:lastName+' · цель уничтожена');
   addSurfaceHit(hit,heavy||destroyed>0);
+  if(infrastructurePoint){
+    const priority=destroyed?3:heavy?2:1,previous=arena.directorImpact;
+    if(!previous||clock-previous.at>1.5||priority>=previous.priority){
+      arena.directorImpact={p:hit.unitId!=null||hit.assetId!=null?p.slice():infrastructurePoint.slice(),
+        at:clock,priority,radius:heavy?180:110};
+    }
+  }
 }
 function surfaceCollision(previous,next,axes){
   if(Math.min(previous[1],next[1])>surfaceCeiling)return null;
