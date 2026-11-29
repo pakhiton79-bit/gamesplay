@@ -105,7 +105,7 @@
           <p>Перетаскивай установки мышью. Колесо приближает карту под курсором, правая кнопка перемещает её.</p>
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
-          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 8,5 км.</p>
+          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 4 км.</p>
           <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3>
             <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
             <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
@@ -201,7 +201,8 @@ const islands = [
 ];
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[8,12,16];
-const samRange=8500;
+const samRange=4000;
+const safeEntryMargin=2400,enemyStartDistance=6500;
 const roundSpeed=1220;
 const cannonRange=7000;
 const cannonLife=(cannonRange+300)/roundSpeed;
@@ -1119,7 +1120,7 @@ function normalizeBattleSettings(value){
  air:['low','standard','high'].includes(v.air)?v.air:'standard',sam:['low','standard','high'].includes(v.sam)?v.sam:'standard'};
 }
 function applyBattleSettings(){waveSizes.splice(0,waveSizes.length,...({low:[4,6,8],standard:[8,12,16],high:[12,18,24]}[battleSettings.air]));}
-function samTempo(){return {low:{cap:6,perTarget:3,local:14},standard:{cap:16,perTarget:6,local:8.5},high:{cap:24,perTarget:10,local:6}}[battleSettings.sam];}
+function samTempo(){return {low:{cap:6,perTarget:1,local:14},standard:{cap:16,perTarget:1,local:8.5},high:{cap:24,perTarget:1,local:6}}[battleSettings.sam];}
 function restoreScenario(){
  try{
   const saved=JSON.parse(window.localStorage?.getItem('lyra-scenario')??'null');
@@ -2045,6 +2046,31 @@ function surfaceCollision(previous,next,axes){
   }
   return null;
 }
+function chooseSafeEntry(avoidEnemies=false){
+ const batteries=groundUnits.filter(u=>u.battery&&groundState[u.id]?.hp>0);
+ const enemies=avoidEnemies?arena.drones.filter(d=>d.charge>0):[];
+ const clearanceFromThreats=p=>Math.min(Infinity,
+  ...batteries.map(u=>Math.hypot(p[0]-u.p[0],p[2]-u.p[2])-samRange-safeEntryMargin),
+  ...enemies.map(d=>Math.hypot(p[0]-d.p[0],p[2]-d.p[2])-enemyStartDistance));
+ let best=null,bestScore=Infinity;
+ const consider=(x,z)=>{
+  const p=[x,0,z];if(clearanceFromThreats(p)<0)return;
+  const height=terrainAt(x,z);p[1]=Math.max(285,height+240);
+  const score=Math.hypot(x-spawn[0],z-spawn[2])+height*3;
+  if(score<bestScore){best={p,yaw:Math.hypot(spawn[0]-x,spawn[2]-z)<1?0:Math.atan2(spawn[0]-x,-(spawn[2]-z))};bestScore=score;}
+ };
+ consider(spawn[0],spawn[2]);
+ for(let x=world.west+800;x<=world.east-800;x+=800)for(let z=world.north+800;z<=world.south-800;z+=800)consider(x,z);
+ if(!best){
+  // An offshore entry remains available even if custom batteries cover the entire map.
+  for(const [x,z] of [[world.west-8000,0],[world.east+8000,0],[0,world.north-8000],[0,world.south+8000]])consider(x,z);
+ }
+ return best;
+}
+function placeSafeEntry(avoidEnemies=false){
+ const entry=chooseSafeEntry(avoidEnemies);pos=entry.p.slice();yaw=entry.yaw;pitch=0;roll=0;
+ return entry;
+}
 function spawnLocations(count,random=Math.random){
   const locations=[];
   for(let i=0;i<count;i++){
@@ -2053,10 +2079,15 @@ function spawnLocations(count,random=Math.random){
       const x=mix(world.west+480,world.east-480,random());
       const z=mix(world.north+480,world.south-480,random());
       const point=[x,0,z],fromPlayer=Math.hypot(x-pos[0],z-pos[2]);
+      if(fromPlayer<enemyStartDistance)continue;
       const fromOthers=Math.min(Infinity,...locations.map(other=>Math.hypot(x-other[0],z-other[2])));
-      const spacing=Math.min(fromPlayer-2150,fromOthers-2900);
+      const spacing=fromOthers-2900;
       if(spacing>bestSpacing||!best){best=point;bestSpacing=spacing;}
       if(spacing>=0)break;
+    }
+    if(!best){
+      const corners=[[world.west+480,0,world.north+480],[world.east-480,0,world.north+480],[world.west+480,0,world.south-480],[world.east-480,0,world.south-480]];
+      best=corners.reduce((a,b)=>length(sub(a,pos))>length(sub(b,pos))?a:b).slice();
     }
     best[1]=Math.max(clearance(best,155),240+random()*455);
     locations.push(best);
@@ -2208,9 +2239,9 @@ function alignSquadron(){
 }
 function spawnSquadron(){
  arena.fighters=Array.from({length:Math.max(0,squadSize-1)},(_,id)=>{
-  const a=id*2.39996, p=add(spawn,[Math.cos(a)*(650+id*210),180+id*75,Math.sin(a)*(650+id*210)]);
+  const a=id*2.39996,radius=350+id*85,p=add(pos,localVector([Math.cos(a)*radius,80+id*35,Math.sin(a)*radius],jetAxes(yaw,0,0)));
   p[1]=Math.max(p[1],clearance(p,180));
-  return {id,p,previous:p.slice(),v:[0,0,-210],yaw:id*.3,pitch:0,bank:0,hp:100,deadAt:null,
+  return {id,p,previous:p.slice(),v:scale(jetAxes(yaw+id*.15,0,0)[2],-210),yaw:yaw+id*.15,pitch:0,bank:0,hp:100,deadAt:null,
    target:null,nextTargetAt:0,attackUntil:0,nextAttackAt:clock+2+id*1.2,firedAt:-Infinity,nextShotAt:clock+3+id*1.8,nextRoundAt:0,nextFlareAt:0,trails:[[],[]],sampleAt:0};
  });
  alignSquadron();
@@ -2239,7 +2270,7 @@ function stepFighters(dt){
  for(const fighter of arena.fighters){
   if(fighter.hp<=0){
    if(clock-fighter.deadAt>24){
-    fighter.p=add(spawn,[(fighter.id-2)*650,550+fighter.id*70,1300]);fighter.p[1]=Math.max(fighter.p[1],clearance(fighter.p,200));
+    fighter.p=add(pos,localVector([(fighter.id%2?1:-1)*(450+fighter.id*30),180,850],jetAxes(yaw,0,0)));fighter.yaw=yaw;fighter.p[1]=Math.max(fighter.p[1],clearance(fighter.p,200));
     fighter.previous=fighter.p.slice();fighter.hp=100;fighter.deadAt=null;fighter.trails=[[],[]];fighter.target=null;fighter.attackUntil=0;fighter.nextAttackAt=clock+3;
    }
    continue;
@@ -2376,7 +2407,7 @@ function stepDrone(drone,dt,forward){
   drone.p[1]=Math.max(drone.p[1],clearance(drone.p,48));
   const muzzle=add(drone.p,scale(nose,24));
   if(!evading&&!forming&&!breaking&&range>droneBreakRange+90&&range<2600&&dot(nose,norm(toPilot))>.92&&
-    clock>=arena.nextLaunchAt&&arena.missiles.filter(missile=>missile.hostile&&missile.source==='drone').length<3){
+    clock>=arena.nextLaunchAt&&!hasIncomingMissile(targetFighter)&&arena.missiles.filter(missile=>missile.hostile&&missile.source==='drone').length<3){
     launchMissile(muzzle,nose,'drone',targetFighter);
   }
   const attackSpeed=920+arena.wave*30, aim=leadDirection(muzzle,targetPosition,pilotVelocity,attackSpeed);
@@ -2394,12 +2425,17 @@ function stepDrone(drone,dt,forward){
   drone.chargeUntil=null;
   drone.nextShotAt=clock+1.7-arena.wave*.23;
 }
+function hasIncomingMissile(targetFighter=null){
+ return arena.missiles.some(m=>m.hostile&&m.life>0&&(m.targetFighter??null)===(targetFighter??null));
+}
 function launchMissile(p,forward,source='drone',targetFighter=null){
+  if(hasIncomingMissile(targetFighter))return null;
   const ground=source==='ground';
   arena.missiles.push({p,v:scale(forward,ground?340:390+arena.wave*22),life:ground?19:7.4,nextTrailAt:clock,trail:[],
     hostile:true,source,targetFighter,decoy:null,attempted:new Set()});
   if(source==='drone')arena.nextLaunchAt=clock+4.5-arena.wave*.5;
   if(source!=='ground')chime(233);
+  return arena.missiles.at(-1);
 }
 function samLineOfFire(from,to){
  const range=length(sub(to,from)),steps=Math.max(3,Math.ceil(range/175));
@@ -2423,11 +2459,12 @@ function stepGroundDefense(){
   for(const target of candidates){
    const delta=sub(target.p,p),range=length(delta);
    if(range<250||range>samRange)continue;
-   if(active.filter(m=>!m.decoy&&m.targetFighter===target.fighter).length>=tempo.perTarget)continue;
+   if(hasIncomingMissile(target.fighter))continue;
    if(!samLineOfFire(p,target.p))continue;
-   launchMissile(p,norm(add(norm(delta),[0,.18,0])),'ground',target.fighter);
-   arena.missiles.at(-1).batteryId=unit.id;
-   active.push(arena.missiles.at(-1));launched++;
+   const missile=launchMissile(p,norm(add(norm(delta),[0,.18,0])),'ground',target.fighter);
+   if(!missile)continue;
+   missile.batteryId=unit.id;
+   active.push(missile);launched++;
    state.armedAt=clock+tempo.local;
    break;
   }
@@ -2539,7 +2576,7 @@ function stepMissiles(dt,previous){
   });
   arena.missiles=arena.missiles.filter(missile=>{
     const before=missile.p, heading=norm(missile.v);
-    if(missile.targetFighter?.hp<=0)missile.targetFighter=null;
+    if(missile.targetFighter?.hp<=0){burst(missile.p,true);return false;}
     if(missile.hostile)tryFlare(missile,heading);
     const boat=waterTraffic[missile.boatId];
     const unit=groundUnits[missile.unitId];
@@ -3203,9 +3240,11 @@ function advanceTime(){
 function start(prepared=false){
   if(error||started||deploymentOpen)return;
   if(prepared!==true){openDeployment();return;}
+  placeSafeEntry();
   started=true;syncBattleUi();
   if(combatMode())launchWave();
   spawnSquadron();
+  camera=null;view(jetAxes(yaw,pitch,roll),0,true);
   $('intro').hidden=true;$('touch').hidden=mode==='observe';$('pause-button').disabled=false;
   stage.focus({preventScroll:true});
 }
@@ -3249,6 +3288,7 @@ function resetFlight(full=false){
   updateWaterTraffic();
   stage.classList.toggle('impact-active',false);
   arena=createArena();
+  if(started)placeSafeEntry();
   if(combatMode()&&started)launchWave();
   if(started)spawnSquadron();
   mouseFiring=false;
@@ -3257,9 +3297,8 @@ function resetFlight(full=false){
 }
 // Keep the ongoing battle and destroyed infrastructure when a spectator sortie is lost.
 function respawnObserver(){
-  pos=add(spawn,[Math.sin(clock*.17)*900,380,Math.cos(clock*.17)*900]);
-  pos[1]=Math.max(pos[1],surfaceHeight(pos)+320);
-  yaw=clock*.13;pitch=0;roll=0;speed=cruiseSpeed;throttle=.6;
+  placeSafeEntry(true);speed=cruiseSpeed;throttle=.6;
+  arena.missiles=arena.missiles.filter(m=>!m.hostile||m.targetFighter!=null);
   impact=null;observerDelay=0;trails=[[],[]];
   arena.shield=100;arena.heat=0;arena.jammed=false;arena.playerMissiles=4;
   arena.hitAt=clock;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;
