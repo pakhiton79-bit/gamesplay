@@ -2181,8 +2181,12 @@ function formationLeader(fighter){
  if(lead?.hp>0)return {p:lead.p,v:lead.v,yaw:lead.yaw,pitch:lead.pitch,aircraft:lead};
  return {p:pos,v:scale(jetAxes(yaw,pitch,0)[2],-speed),yaw,pitch,aircraft:null};
 }
-function formationSlot(fighter,leader){
- return add(leader.p,localVector([battleSettings.spacing,battleSettings.spacing*.12,battleSettings.spacing*.75],jetAxes(leader.yaw,leader.pitch,0)));
+function formationSlot(fighter,leader,at=clock){
+ const phase=((at+fighter.id*4)%22+22)%22;
+ const pass=phase<9?Math.pow(Math.sin(phase*Math.PI/9),2):0;
+ const spacing=battleSettings.spacing;
+ return add(leader.p,localVector([spacing*(1-.32*pass),spacing*.12+22*pass,
+   spacing*.75-(spacing*2.4+90)*pass],jetAxes(leader.yaw,leader.pitch,0)));
 }
 function formationFrame(actor=null){
  const leader=actor?formationLeader(actor):null;
@@ -2203,7 +2207,7 @@ function spawnSquadron(){
   const a=id*2.39996, p=add(spawn,[Math.cos(a)*(650+id*210),180+id*75,Math.sin(a)*(650+id*210)]);
   p[1]=Math.max(p[1],clearance(p,180));
   return {id,p,previous:p.slice(),v:[0,0,-210],yaw:id*.3,pitch:0,bank:0,hp:100,deadAt:null,
-   target:null,nextTargetAt:0,nextShotAt:clock+3+id*1.8,nextRoundAt:0,nextFlareAt:0,trails:[[],[]],sampleAt:0};
+   target:null,nextTargetAt:0,attackUntil:0,nextAttackAt:clock+2+id*1.2,firedAt:-Infinity,nextShotAt:clock+3+id*1.8,nextRoundAt:0,nextFlareAt:0,trails:[[],[]],sampleAt:0};
  });
  alignSquadron();
 }
@@ -2232,12 +2236,14 @@ function stepFighters(dt){
   if(fighter.hp<=0){
    if(clock-fighter.deadAt>24){
     fighter.p=add(spawn,[(fighter.id-2)*650,550+fighter.id*70,1300]);fighter.p[1]=Math.max(fighter.p[1],clearance(fighter.p,200));
-    fighter.previous=fighter.p.slice();fighter.hp=100;fighter.deadAt=null;fighter.trails=[[],[]];fighter.target=null;
+    fighter.previous=fighter.p.slice();fighter.hp=100;fighter.deadAt=null;fighter.trails=[[],[]];fighter.target=null;fighter.attackUntil=0;fighter.nextAttackAt=clock+3;
    }
    continue;
   }
   const leader=formationLeader(fighter);
-  if(clock>=fighter.nextTargetAt||!fighter.target){
+  const leaderTurn=leader&&fighter.lastLeaderYaw!=null?clamp(angle(leader.yaw-fighter.lastLeaderYaw)/dt,-1.6,1.6):0;
+  fighter.lastLeaderYaw=leader?.yaw;
+  if((clock>=fighter.nextTargetAt&&clock>=(fighter.attackUntil??0))||!fighter.target){
    const air=arena.drones.filter(drone=>drone.charge>0).map(drone=>({drone,p:drone.p,velocity:drone.v}));
    const sites=surfaceTargets().filter(site=>!site.unit||site.unit.battery);
    const ground=surfaceTargets();
@@ -2255,11 +2261,18 @@ function stepFighters(dt){
   const range=length(delta);
   const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<1150);
   if(threat)fighterFlares(fighter);
-  const following=Boolean(leader&&!threat);
+  const separation=leader?length(sub(fighter.p,leader.p)):0;
+  if(leader&&target&&combatMode()&&!arena.finished&&!threat&&clock>=(fighter.nextAttackAt??0)&&separation<1500&&range>250){
+    fighter.attackUntil=clock+9;fighter.nextAttackAt=clock+19;
+  }
+  const attacking=Boolean(leader&&target&&!threat&&clock<(fighter.attackUntil??0)&&separation<2300);
+  if(leader&&!attacking)fighter.attackUntil=0;
+  const following=Boolean(leader&&!threat&&!attacking);
   let formationPace=212;
   if(following){
     const slot=formationSlot(fighter,leader),error=sub(slot,fighter.p);
-    const desired=add(leader.v,scale(error,.92));
+    const slotVelocity=scale(sub(formationSlot(fighter,{...leader,yaw:leader.yaw+leaderTurn*.12},clock+.12),slot),1/.12);
+    const desired=add(add(leader.v,slotVelocity),scale(error,.92));
     delta=desired;formationPace=clamp(length(desired),85,length(error)>1500?365:335);
     if(length(sub(fighter.p,leader.p))<35){delta=add(delta,scale(norm(sub(fighter.p,leader.p)),180));delta[1]+=50;}
   }
@@ -2274,7 +2287,7 @@ function stepFighters(dt){
   }
   fighter.yaw=angle(fighter.yaw+turn*dt);fighter.bank=mix(fighter.bank,-turn*.9,1-Math.exp(-dt*4));
   fighter.pitch=mix(fighter.pitch,climb,1-Math.exp(-dt*3));
-  const pace=following?formationPace:threat?284:range>2500?258:212;
+  const pace=following?formationPace:threat?284:attacking?Math.max(230,Math.min(295,length(leader.v)+35)):range>2500?258:212;
   fighter.v=scale(jetAxes(fighter.yaw,fighter.pitch,0)[2],-pace);
   fighter.previous=fighter.p;fighter.p=add(fighter.p,scale(fighter.v,dt));
   const collision=surfaceCollision(fighter.previous,fighter.p,jetAxes(fighter.yaw,fighter.pitch,fighter.bank));
@@ -2290,16 +2303,18 @@ function stepFighters(dt){
   if(!target||!combatMode())continue;
   const direction=scale(jetAxes(fighter.yaw,fighter.pitch,fighter.bank)[2],-1),aim=leadDirection(fighter.p,target.p,target.velocity??[0,0,0],545);
   const aligned=dot(direction,aim),muzzle=add(fighter.p,scale(direction,10));
-  if(range>450&&range<2600&&aligned>.955&&clock>=fighter.nextShotAt&&arena.missiles.filter(m=>!m.hostile).length<9){
+  if(range>(attacking?250:450)&&range<2600&&aligned>(attacking?.94:.955)&&clock>=fighter.nextShotAt&&arena.missiles.filter(m=>!m.hostile).length<9){
    const clear=[.2,.4,.6,.8,.94].every(t=>{const p=blend(muzzle,target.p,t);return p[1]>surfaceHeight(p)+3;});
    if(clear){
     arena.missiles.push({p:muzzle,v:scale(aim,545),life:5.6,nextTrailAt:clock,trail:[],hostile:false,
-     drone:target.drone,boatId:target.boat?.id,unitId:target.unit?.id,assetId:target.asset?.id});
-    fighter.nextShotAt=clock+8+fighter.id*.45;
+     drone:target.drone,boatId:target.boat?.id,unitId:target.unit?.id,assetId:target.asset?.id,shooterId:fighter.id});
+    fighter.nextShotAt=clock+8+fighter.id*.45;fighter.firedAt=clock;
+    if(attacking){fighter.attackUntil=Math.min(fighter.attackUntil,clock+1.5);fighter.nextAttackAt=clock+12;}
    }
   }
-  if(target.drone&&range>400&&range<1700&&dot(direction,leadDirection(muzzle,target.p,target.velocity,roundSpeed))>.995&&clock>=fighter.nextRoundAt){
-   arena.rounds.push({p:muzzle,v:scale(leadDirection(muzzle,target.p,target.velocity,roundSpeed),roundSpeed),life:1.94,hostile:false,tracer:true});
+  if(target.drone&&range>220&&range<1700&&dot(direction,leadDirection(muzzle,target.p,target.velocity,roundSpeed))>(attacking?.985:.995)&&clock>=fighter.nextRoundAt){
+   arena.rounds.push({p:muzzle,v:scale(leadDirection(muzzle,target.p,target.velocity,roundSpeed),roundSpeed),life:1.94,hostile:false,tracer:true,shooterId:fighter.id});
+   fighter.firedAt=clock;
    fighter.nextRoundAt=clock+.18;
   }
  }
@@ -2389,13 +2404,13 @@ function stepGroundDefense(){
     const state=groundState[unit.id];
     if(!unit.battery||state.hp<=0||clock<state.armedAt)continue;
     const p=add(unit.p,[0,unit.height+4,0]),targetFighter=nearestAircraft(p),targetPosition=targetFighter?.p??pos,delta=sub(targetPosition,p),range=length(delta);
-    if(range<400||range>3600||delta[1]<35)continue;
-    const ready=[.12,.24,.42,.61].every(t=>{
+    if(range<250||range>3600)continue;
+    const ready=[.08,.18,.32,.48,.65,.82,.94].every(t=>{
       const sample=blend(p,targetPosition,t);
-      return sample[1]>surfaceHeight(sample)+13;
+      return sample[1]>surfaceHeight(sample)+1.5;
     });
     if(!ready)continue;
-    const direction=norm(add(norm(delta),[0,.27,0]));
+    const direction=norm(add(norm(delta),[0,.18,0]));
     launchMissile(p,direction,'ground',targetFighter);
     state.armedAt=clock+tempo.local;
     arena.nextGroundAt=clock+tempo.global;
@@ -2519,11 +2534,25 @@ function stepMissiles(dt,previous){
     const aircraftVelocity=missile.targetFighter?.v??scale(jetAxes(yaw,pitch,roll)[2],-speed);
     const leadTime=sam&&!missile.decoy?clamp(length(sub(aircraftPosition,before))/Math.max(340,length(missile.v)),0,2)*.78:0;
     const predicted=add(aircraftPosition,scale(aircraftVelocity,leadTime));
+    if(sam)predicted[1]=Math.max(predicted[1],terrainAt(predicted[0],predicted[2])+2);
     const objective=missile.hostile?(missile.decoy?.p??(sam?predicted:aircraftPosition)):target;
-    const want=objective?norm(sub(objective,before)):heading;
+    let want=objective?norm(sub(objective,before)):heading;
+    const targetAGL=aircraftPosition[1]-terrainAt(aircraftPosition[0],aircraftPosition[2]);
+    if(sam&&!missile.decoy){
+      const horizontal=Math.hypot(want[0],want[2]),reach=Math.min(280,length(sub(aircraftPosition,before))*.65);
+      if(horizontal>.01&&reach>12){
+        let slope=want[1]/horizontal;
+        const margin=clamp(targetAGL*.18,2,9);
+        for(const distance of [reach*.3,reach*.65,reach]){
+          const x=before[0]+want[0]/horizontal*distance,z=before[2]+want[2]/horizontal*distance;
+          slope=Math.max(slope,(terrainAt(x,z)+margin-before[1])/distance);
+        }
+        want=norm([want[0]/horizontal,Math.min(slope,1.4),want[2]/horizontal]);
+      }
+    }
     recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
     const velocity=sam?Math.min(720,length(missile.v)+dt*155):length(missile.v);
-    missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:sam?3.35:missile.hostile?2.15:1.72)))),velocity);
+    missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:sam?(targetAGL<70?4.1:3.35):missile.hostile?2.15:1.72)))),velocity);
     missile.p=add(before,scale(missile.v,dt));
     missile.life-=dt;
     const surface=projectileSurfaceHit(before,missile.p),end=surface?.end??missile.p;
