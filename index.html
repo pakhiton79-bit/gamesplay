@@ -142,8 +142,8 @@ vec3 atmosphere(vec3 ray){
   col+=vec3(1.,.65,.35)*(.29*pow(sd,130.)+.24*pow(sd,690.));
   col=mix(col,vec3(1.,.944,.726),smoothstep(.99961,.99972,sd));
   if(ray.y>.013){
-    vec2 p=(uCam.xz+ray.xz*(720.-uCam.y)/max(.023,ray.y))*.0014;
-    if(uCam.y>650.)p=(uCam.xz+ray.xz*160./max(.023,ray.y))*.0014;
+    float cloudHeight=max(200.,1100.-uCam.y);
+    vec2 p=(uCam.xz+ray.xz*cloudHeight/max(.023,ray.y))*.0014;
     p.x+=uTime*.018;
     float f=cloud(p*vec2(.86,1.27));
     float feather=smoothstep(.44,.68,f)*smoothstep(.013,.12,ray.y);
@@ -408,9 +408,7 @@ function view(axes,dt,snap=false){
   const eye=camera?blend(camera.eye,want,smoothing):want;
   eye[1]=Math.max(11,eye[1]);
   const direction=norm(sub(look,eye));
-  const upright=norm(cross(direction,cameraUp));
-  const safeRight=length(upright)>.2?upright:levelRight;
-  const reference=norm(blend(safeRight,axes[0],cameraMode===2?.89:.16));
+  const reference=norm(blend(levelRight,axes[0],cameraMode===2?.89:.16));
   const up=norm(cross(reference,direction));
   camera={eye,forward:direction,up,right:norm(cross(direction,up))};
 }
