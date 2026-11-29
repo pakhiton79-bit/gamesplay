@@ -105,7 +105,7 @@
           <p>Перетаскивай установки мышью. Колесо приближает карту под курсором, правая кнопка перемещает её.</p>
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
-          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 3,6 км.</p>
+          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 8,5 км.</p>
           <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3>
             <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
             <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
@@ -201,6 +201,7 @@ const islands = [
 ];
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[2,3,4];
+const samRange=8500;
 const roundSpeed=1220;
 const cannonRange=2100;
 const droneBreakRange=1210;
@@ -982,7 +983,7 @@ function createArena(){
   return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],surfaceHits:[],
     nextWaveAt:null,nextRoundAt:0,queuedShotUntil:-1,nextLaunchAt:0,nextFlareAt:0,flareVolley:0,flarePair:0,shot:0,
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false,
-    playerMissiles:4,nextPlayerMissileAt:0,nextGroundAt:0,autoTarget:null,autoFire:false,
+    playerMissiles:4,nextPlayerMissileAt:0,autoTarget:null,autoFire:false,
     autoFlareAt:0,autoEvadeUntil:0,autoEvadeSide:1,autoRestartAt:Infinity,
     airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[]};
 }
@@ -1117,7 +1118,7 @@ function normalizeBattleSettings(value){
  air:['low','standard','high'].includes(v.air)?v.air:'standard',sam:['low','standard','high'].includes(v.sam)?v.sam:'standard'};
 }
 function applyBattleSettings(){waveSizes.splice(0,waveSizes.length,...({low:[1,2,3],standard:[2,3,4],high:[4,5,6]}[battleSettings.air]));}
-function samTempo(){return {low:{cap:2,global:8,local:16},standard:{cap:3,global:5.3,local:11},high:{cap:4,global:4,local:8}}[battleSettings.sam];}
+function samTempo(){return {low:{cap:6,perTarget:3,local:14},standard:{cap:16,perTarget:6,local:8.5},high:{cap:24,perTarget:10,local:6}}[battleSettings.sam];}
 function restoreScenario(){
  try{
   const saved=JSON.parse(window.localStorage?.getItem('lyra-scenario')??'null');
@@ -2392,31 +2393,44 @@ function stepDrone(drone,dt,forward){
 }
 function launchMissile(p,forward,source='drone',targetFighter=null){
   const ground=source==='ground';
-  arena.missiles.push({p,v:scale(forward,ground?340:390+arena.wave*22),life:ground?10.5:7.4,nextTrailAt:clock,trail:[],
+  arena.missiles.push({p,v:scale(forward,ground?340:390+arena.wave*22),life:ground?19:7.4,nextTrailAt:clock,trail:[],
     hostile:true,source,targetFighter,decoy:null,attempted:new Set()});
   if(source==='drone')arena.nextLaunchAt=clock+8.7-arena.wave*.9;
-  chime(233);
+  if(source!=='ground')chime(233);
+}
+function samLineOfFire(from,to){
+ const range=length(sub(to,from)),steps=Math.max(3,Math.ceil(range/175));
+ for(let i=1;i<steps;i++){
+  const sample=blend(from,to,i/steps);
+  if(sample[1]<=surfaceHeight(sample)+1.5)return false;
+ }
+ return true;
 }
 function stepGroundDefense(){
-  const tempo=samTempo();
-  if(clock<arena.nextGroundAt||arena.missiles.filter(item=>item.hostile).length>=tempo.cap)return;
-  for(const unit of groundUnits){
-    const state=groundState[unit.id];
-    if(!unit.battery||state.hp<=0||clock<state.armedAt)continue;
-    const p=add(unit.p,[0,unit.height+4,0]),targetFighter=nearestAircraft(p),targetPosition=targetFighter?.p??pos,delta=sub(targetPosition,p),range=length(delta);
-    if(range<250||range>3600)continue;
-    const ready=[.08,.18,.32,.48,.65,.82,.94].every(t=>{
-      const sample=blend(p,targetPosition,t);
-      return sample[1]>surfaceHeight(sample)+1.5;
-    });
-    if(!ready)continue;
-    const direction=norm(add(norm(delta),[0,.18,0]));
-    launchMissile(p,direction,'ground',targetFighter);
-    state.armedAt=clock+tempo.local;
-    arena.nextGroundAt=clock+tempo.global;
-    setToast('Пуск ракеты с земли');
-    return;
+ const tempo=samTempo();
+ let active=arena.missiles.filter(m=>m.hostile&&m.source==='ground'),launched=0;
+ if(active.length>=tempo.cap)return;
+ for(const unit of groundUnits){
+  const state=groundState[unit.id];
+  if(!unit.battery||state.hp<=0||clock<state.armedAt||clock<(state.nextScanAt??0))continue;
+  state.nextScanAt=clock+.6+(unit.id%3)*.08;
+  const p=add(unit.p,[0,unit.height+4,0]);
+  const allies=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,p))-length(sub(b.p,p)));
+  const candidates=[{fighter:null,p:pos},...allies.map(fighter=>({fighter,p:fighter.p}))];
+  for(const target of candidates){
+   const delta=sub(target.p,p),range=length(delta);
+   if(range<250||range>samRange)continue;
+   if(active.filter(m=>!m.decoy&&m.targetFighter===target.fighter).length>=tempo.perTarget)continue;
+   if(!samLineOfFire(p,target.p))continue;
+   launchMissile(p,norm(add(norm(delta),[0,.18,0])),'ground',target.fighter);
+   arena.missiles.at(-1).batteryId=unit.id;
+   active.push(arena.missiles.at(-1));launched++;
+   state.armedAt=clock+tempo.local;
+   break;
   }
+  if(active.length>=tempo.cap)break;
+ }
+ if(launched){chime(233);setToast(launched>1?'Залп ПВО · '+launched+' ракет':'Пуск ракеты с земли');}
 }
 function launchPlayerMissile(preferred){
   if(!canShoot()||clock<arena.nextPlayerMissileAt)return;
@@ -2881,10 +2895,10 @@ function drawMap(){
   }
   if(deploymentOpen){
     deploymentDraft.forEach((p,i)=>{
-      const [x,y]=point([p[0],0,p[1]]);if(x<-3600*unit||x>w+3600*unit||y<-3600*unit||y>h+3600*unit)return;
+      const [x,y]=point([p[0],0,p[1]]);if(x<-samRange*unit||x>w+samRange*unit||y<-samRange*unit||y>h+samRange*unit)return;
       const selected=i===deploymentSelection;
       map.strokeStyle=selected?'#ffd18ba0':'#f5b18b37';map.lineWidth=selected?2:1;
-      map.beginPath();map.arc(x,y,3600*unit,0,TAU);map.stroke();
+      map.beginPath();map.arc(x,y,samRange*unit,0,TAU);map.stroke();
       map.fillStyle=selected?'#ffe2a0':'#ff947c';map.strokeStyle='#273b40';map.lineWidth=2;
       map.beginPath();map.arc(x,y,selected?10:8,0,TAU);map.fill();map.stroke();
       map.font='bold 10px system-ui';map.fillStyle='#13252e';map.textAlign='center';map.fillText(String(i+1),x,y+3);map.textAlign='start';
@@ -2897,7 +2911,7 @@ function drawMap(){
         const valid=deploymentValid(p,moving)&&deploymentDraft.length<(moving>=0?25:24);
         map.strokeStyle=valid?'#a9f5c9':'#ff998e';map.fillStyle=valid?'#a9f5c933':'#ff998e33';map.lineWidth=2;
         map.beginPath();map.arc(x,y,10,0,TAU);map.fill();map.stroke();
-        map.lineWidth=1;map.beginPath();map.arc(x,y,3600*unit,0,TAU);map.stroke();
+        map.lineWidth=1;map.beginPath();map.arc(x,y,samRange*unit,0,TAU);map.stroke();
       }
     }
     const meters=2000/deploymentZoom,bar=meters*unit;
