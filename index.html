@@ -30,6 +30,8 @@
 .shield{display:flex;align-items:center;gap:7px;min-height:22px;color:#e7dccc;font-size:13px}.shield meter{width:100%;accent-color:var(--mint)}.shield meter::-webkit-meter-optimum-value{background:#a5decc}.shield meter::-webkit-meter-suboptimum-value,.shield meter::-webkit-meter-even-less-good-value{background:#ff906d}
 .marker{border-color:#ffb681bd;background:#4c251fd9;color:#ffe4c7}.marker.locked{border-color:#c8f6df;background:#143d33;color:#d6ffe6}.damage{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 12vw #e05935;opacity:0}.cursor-center{z-index:1}.touch{bottom:70px}
 .flow{pointer-events:none;z-index:1}.combat-row{display:flex;justify-content:space-between;gap:6px;color:#e7dccc;font-size:12px;margin:5px 0}.threat{position:absolute;left:50%;top:25%;transform:translateX(-50%);padding:6px 10px;border:1px solid #ffb293;border-radius:7px;background:#572321eb;color:#ffe7d3;font-weight:700;font-size:13px;white-space:nowrap}.marker.locked{border-color:#f4d494;background:#372b1ce8;color:#fff0ce}
+.missile-marker{position:absolute;z-index:1;display:flex;align-items:center;gap:8px;transform:translate(-50%,-50%);padding:3px 6px;background:#351913ed;border:1px solid #ffac81;border-radius:4px;color:#ffefda;font-size:12px;font-weight:650;white-space:nowrap;text-shadow:0 1px 3px #29110d}.missile-marker::before{content:"";width:6px;height:6px;border:1px solid #ffaf7f;transform:rotate(45deg)}
+.flare-reflection{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 0% 88%,#ffb35f82 0%,transparent 23%),radial-gradient(ellipse at 100% 88%,#ffb35f82 0%,transparent 23%);pointer-events:none}
 @media(max-height:540px){.panel .stunts{display:none}.compass{display:none}.intro{bottom:60px}.intro h1{font-size:40px}.intro p{margin-bottom:9px}.map{display:none}}
 @media(max-width:700px){.top{top:max(8px,env(safe-area-inset-top))}.telemetry,.panel{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.keys .keybar{display:flex}.controls{bottom:max(8px,env(safe-area-inset-bottom))}.toast{bottom:132px}.intro{bottom:57px}.touch{bottom:53px}}
 @media(max-width:355px){.brand small{display:none}.brand strong{font-size:13px}.mark{display:none}.controls .mode{padding-inline:7px}}
@@ -51,7 +53,9 @@
   </header>
     <div class="hud">
       <div class="damage" id="damage" aria-hidden="true"></div>
+      <div class="flare-reflection" id="flare-reflection" aria-hidden="true"></div>
       <div class="threat" id="threat" role="status" hidden></div>
+      <div class="missile-marker" id="missile-marker" aria-hidden="true" hidden></div>
       <span class="cursor-center" id="cursor-center" hidden aria-hidden="true"></span>
       <div class="telemetry"><div><small>Скорость</small><b id="speed">634</b><span>км/ч</span></div><div><small>Высота</small><b id="altitude">285</b><span>м</span></div></div>
       <div class="compass" aria-label="Курс"><div class="ticks"></div><span id="heading">000°</span></div>
@@ -440,6 +444,25 @@ function buildBolt(color,radius,length,halo=false){
   }
   return out;
 }
+function buildMissile(){
+  const out=[];
+  tube(out,[[0,0,-8,.03,.03],[0,0,-4,1.2,1.2],[0,0,4,1.2,1.2],[0,0,7,.67,.67]],
+    [rgba(0xede4d8),rgba(0xa4aab3),rgba(0x713c32)],10);
+  for(let i=0;i<4;i++){
+    const a=i*TAU/4,p=(r,z)=>[Math.cos(a)*r,Math.sin(a)*r,z];
+    triangle(out,p(.9,1),p(3.4,6),p(.9,6),rgba(0xb9b6ac));
+  }
+  return out;
+}
+function buildGlare(color){
+  const out=[],hue=rgba(color);
+  for(let i=0;i<18;i++){
+    const a=i*TAU/18,b=(i+1)*TAU/18;
+    out.push(0,0,0,0,0,1,...hue.slice(0,3),1);
+    for(const angle of [a,b])out.push(Math.cos(angle),Math.sin(angle),0,0,0,1,...hue.slice(0,3),0);
+  }
+  return out;
+}
 function buffer(data){
   const handle=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,handle);
@@ -473,9 +496,9 @@ let arena=createArena();
 let renderScale=1,frameAverage=1/60,qualityTime=0;
 
 function createArena(){
-  return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],smoke:[],
+  return {wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],flareBursts:[],sparks:[],
     nextWaveAt:null,nextRoundAt:0,nextLaunchAt:0,nextDecoyAt:0,decoyStock:5,shot:0,
-    heat:0,jammed:false,muzzle:null,hitAt:-10,finished:false};
+    heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false};
 }
 
 function initializeGraphics(){
@@ -488,9 +511,9 @@ function initializeGraphics(){
     sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(buildJet(lights)),jetLights:buffer(lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
     tracer:buffer(buildBolt(0xffdfa8,.40,23)), enemyTracer:buffer(buildBolt(0xff9b61,.65,19)),
-    missile:buffer(buildBolt(0xd9cec4,1.25,9)), missileFire:buffer(buildBolt(0xff8d50,3.2,22,true)),
-    spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xff9b4f,3.6,9,true)),
-    smoke:buffer(buildBolt(0xb5b4b0,4.2,8,true)),
+    missile:buffer(buildMissile()), missileFire:buffer(buildBolt(0xff8d50,2.5,23)),
+    spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xffab62,2.1,4,true)),
+    glare:buffer(buildGlare(0xff753d)), whiteGlare:buffer(buildGlare(0xffe5ba)),
     exhaust:gl.createBuffer()
   };
 }
@@ -544,23 +567,27 @@ function draw(data,origin,axes,mode=0,opacity=1,kind=gl.TRIANGLES){
   gl.uniform1f(u.uOpacity,opacity);
   gl.drawArrays(kind,0,data.count);
 }
-function renderExhaust(){
-  for(const trail of trails){
-    if(trail.length<2)continue;
-    const strip=[];
-    for(let i=0;i<trail.length;i++){
-      const {position,born}=trail[i];
-      const age=clock-born;
-      const width=.12+age*.59;
-      const alpha=Math.max(0,1-age/2.75)*.23*Math.min(1,(trail.length-i)/3);
-      for(const sign of [-1,1]){
-        strip.push(...add(position,scale(camera.up,width*sign)),0,1,0,.82,.89,.88,alpha);
-      }
+function renderTrail(trail,lifetime,color,radius,spread,opacity){
+  if(trail.length<2)return;
+  const strip=[];
+  for(let i=0;i<trail.length;i++){
+    const {position,born}=trail[i];
+    const tangent=sub(trail[Math.max(0,i-1)].position,trail[Math.min(i+1,trail.length-1)].position);
+    const across=norm(cross(tangent,sub(camera.eye,position)));
+    const side=length(across)>.01?across:camera.right;
+    const age=clock-born, width=radius+age*spread;
+    const alpha=Math.max(0,1-age/lifetime)*opacity*Math.min(1,(trail.length-i)/3);
+    for(const sign of [-1,1]){
+      strip.push(...add(position,scale(side,width*sign)),0,1,0,...color,alpha);
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER,graphics.exhaust);
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(strip),gl.DYNAMIC_DRAW);
-    draw({handle:graphics.exhaust,count:strip.length/10},[0,0,0],identity,1,1,gl.TRIANGLE_STRIP);
   }
+  gl.bindBuffer(gl.ARRAY_BUFFER,graphics.exhaust);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(strip),gl.DYNAMIC_DRAW);
+  draw({handle:graphics.exhaust,count:strip.length/10},[0,0,0],identity,1,1,gl.TRIANGLE_STRIP);
+}
+function renderGlare(mesh,point,radius,opacity){
+  const axes=[camera.right,camera.up,camera.forward].map(axis=>scale(axis,radius));
+  draw(mesh,point,axes,1,opacity);
 }
 function directionAxes(vector){
   const forward=norm(vector),right=norm(cross(forward,[0,1,0]));
@@ -570,28 +597,38 @@ function renderEffects(){
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
-  renderExhaust();
+  for(const trail of trails)renderTrail(trail,2.75,[.82,.89,.88],.10,.42,.17);
   for(const round of arena.rounds){
     if(round.tracer)draw(round.hostile?graphics.enemyTracer:graphics.tracer,round.p,directionAxes(round.v),1);
   }
-  for(const missile of arena.missiles)draw(graphics.missile,missile.p,directionAxes(missile.v));
-  for(const smoke of arena.smoke){
-    const size=1+(1-smoke.life/smoke.duration)*1.7;
-    draw(graphics.smoke,smoke.p,identity.map(axis=>scale(axis,size)),1,smoke.life/smoke.duration);
+  for(const missile of arena.missiles){
+    const axes=directionAxes(missile.v);
+    const size=clamp(length(sub(camera.eye,missile.p))*.0027,1,2.75);
+    draw(graphics.missile,missile.p,axes.map(axis=>scale(axis,size)));
+    const tail=add(missile.p,scale(axes[2],8*size));
+    renderTrail([{position:tail,born:clock},...missile.trail],1.25,[.94,.84,.72],.85,2.15,.52);
   }
   for(const spark of arena.sparks){
     draw(graphics.spark,spark.p,directionAxes(spark.v),1,Math.min(1,spark.life*3.4));
   }
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
   for(const missile of arena.missiles){
-    draw(graphics.missileFire,missile.p,directionAxes(missile.v),1);
+    const axes=directionAxes(missile.v);
+    const tail=add(missile.p,scale(axes[2],8));
+    const radius=Math.max(4.2,length(sub(camera.eye,tail))*.0105);
+    draw(graphics.missileFire,tail,axes,1);
+    renderGlare(graphics.glare,tail,radius,.78);
+    renderGlare(graphics.whiteGlare,tail,radius*.45,.85);
   }
   for(const decoy of arena.decoys){
-    draw(graphics.flash,decoy.p,directionAxes(decoy.v),1,Math.min(1,decoy.life)*(.67+.31*Math.sin(decoy.life*46)));
-    draw(graphics.spark,decoy.p,directionAxes(decoy.v),1,Math.min(1,decoy.life));
+    const intensity=Math.min(1,decoy.life*1.65)*(.78+.2*Math.sin(decoy.life*41));
+    renderTrail([{position:decoy.p,born:clock},...decoy.trail],.38,[1,.48,.20],.36,.85,intensity*.77);
+    renderGlare(graphics.glare,decoy.p,3.4,intensity);
+    renderGlare(graphics.whiteGlare,decoy.p,1.45,intensity);
   }
-  if(arena.muzzle&&clock<arena.muzzle.until){
-    draw(graphics.flash,arena.muzzle.p,directionAxes(arena.muzzle.forward),1,(arena.muzzle.until-clock)/.055);
+  if(clock<arena.muzzleUntil){
+    const axes=jetAxes(yaw,pitch,roll);
+    draw(graphics.flash,cannonMuzzle(axes),axes,1,(arena.muzzleUntil-clock)/.035);
   }
   for(const drone of arena.drones){
     if(drone.chargeUntil===null)continue;
@@ -599,6 +636,7 @@ function renderEffects(){
     const nose=add(drone.p,scale(axes[2],-27));
     draw(graphics.flash,nose,axes,1,.5+.45*Math.sin(clock*37));
   }
+  $('flare-reflection').style.opacity=cameraMode===2?clamp((arena.flareFlashUntil-clock)/.21,0,1)*.66:0;
   gl.depthMask(true);
 }
 function renderAirflow(){
@@ -752,24 +790,23 @@ function targetInfo(){
   }
   return {closest,lock,forward};
 }
+function cannonMuzzle([right,up,back]){
+  return add(add(add(pos,scale(right,2.25)),scale(up,-.12)),scale(back,-1.9));
+}
 function fireCannon(){
   if(!started||paused||mode!=='intercept'||arena.finished||arena.jammed||clock<arena.nextRoundAt)return;
   const {lock,forward}=targetInfo();
   const target=lock?.drone;
-  const [right,up]=jetAxes(yaw,pitch,roll),shot=arena.shot++;
-  const p=add(add(pos,scale(right,2.15)),scale(forward,10.8));
+  const axes=jetAxes(yaw,pitch,roll),[right,up]=axes,shot=arena.shot++;
+  const p=cannonMuzzle(axes);
   const correction=target?leadDirection(p,target.p,target.v,roundSpeed):forward;
   const aim=norm(add(add(blend(forward,correction,.48),scale(right,.006*Math.sin(shot*2.94))),scale(up,.005*Math.cos(shot*1.73))));
   arena.rounds.push({p,v:scale(aim,roundSpeed),life:.91,hostile:false,tracer:shot%3===0});
   arena.nextRoundAt=clock+.083;
   arena.heat=clamp(arena.heat+.065,0,1);
   arena.jammed=arena.heat>=1;
-  arena.muzzle={p,forward,until:clock+.055};
-  if(shot%3===0)spawnSmoke(p,.34);
+  arena.muzzleUntil=clock+.035;
   cannonSound();
-}
-function spawnSmoke(p,duration){
-  arena.smoke.push({p,life:duration,duration});
 }
 function leadDirection(origin,target,velocity,travelSpeed){
   const delta=sub(target,origin);
@@ -821,7 +858,7 @@ function stepDrone(drone,dt,forward){
   drone.nextShotAt=clock+1.7-arena.wave*.23;
 }
 function launchMissile(p,forward){
-  arena.missiles.push({p,v:scale(forward,335+arena.wave*22),life:5.6,nextSmokeAt:clock,decoy:null});
+  arena.missiles.push({p,v:scale(forward,335+arena.wave*22),life:5.6,nextTrailAt:clock,trail:[],decoy:null});
   arena.nextLaunchAt=clock+8.7-arena.wave*.9;
   chime(233);
 }
@@ -830,14 +867,18 @@ function deployDecoys(){
   if(!arena.decoyStock){setToast('Тепловые ловушки закончились');return;}
   arena.decoyStock--;
   arena.nextDecoyAt=clock+1.3;
-  const [right,up,back]=jetAxes(yaw,pitch,roll);
-  const p=add(pos,scale(back,19));
-  for(let i=0;i<6;i++){
-    const side=i%2===0?-1:1;
-    const v=add(add(scale(right,side*(47+i*7)),scale(up,-18+i*2)),scale(back,45+i*6));
-    arena.decoys.push({p,v,life:2.15,nextSmokeAt:clock});
-  }
+  releaseFlarePair(0);
+  arena.flareBursts=[{at:clock+.075,pair:1},{at:clock+.15,pair:2}];
   setToast('Тепловые ловушки выпущены');
+}
+function releaseFlarePair(pair){
+  arena.flareFlashUntil=clock+.21;
+  const [right,up,back]=jetAxes(yaw,pitch,roll);
+  for(const side of [-1,1]){
+    const p=add(add(add(pos,scale(right,side*6.4)),scale(up,-.75)),scale(back,1.5));
+    const v=add(add(scale(right,side*(34+pair*8)),scale(up,-11-pair*8)),scale(back,22+pair*10-speed*.96));
+    arena.decoys.push({p,v,life:2.05,nextTrailAt:clock,trail:[]});
+  }
 }
 function damagePlayer(amount,message){
   if(clock-arena.hitAt<.30)return;
@@ -845,12 +886,19 @@ function damagePlayer(amount,message){
   arena.hitAt=clock;
   setToast(message);
 }
+function recordTrail(object,point,lifetime,interval){
+  if(clock<object.nextTrailAt)return;
+  object.trail.unshift({position:point,born:clock});
+  while(object.trail.at(-1)&&clock-object.trail.at(-1).born>lifetime)object.trail.pop();
+  object.nextTrailAt=clock+interval;
+}
 function stepMissiles(dt,previous){
+  while(arena.flareBursts[0]?.at<=clock)releaseFlarePair(arena.flareBursts.shift().pair);
   arena.decoys=arena.decoys.filter(decoy=>{
+    recordTrail(decoy,decoy.p,.38,.033);
     decoy.p=add(decoy.p,scale(decoy.v,dt));
-    decoy.v=add(scale(decoy.v,1-dt*.55),[0,-dt*19,0]);
+    decoy.v=add(scale(decoy.v,1-dt*.40),[0,-dt*21,0]);
     decoy.life-=dt;
-    if(clock>=decoy.nextSmokeAt){spawnSmoke(decoy.p,.62);decoy.nextSmokeAt=clock+.15;}
     return decoy.life>0;
   });
   arena.missiles=arena.missiles.filter(missile=>{
@@ -865,10 +913,10 @@ function stepMissiles(dt,previous){
     }
     const objective=missile.decoy?.p??pos;
     const want=norm(sub(objective,before));
+    recordTrail(missile,add(before,scale(heading,-8)),1.25,.041);
     missile.v=scale(norm(blend(heading,want,Math.min(1,dt*(missile.decoy?4.3:2.15)))),length(missile.v));
     missile.p=add(before,scale(missile.v,dt));
     missile.life-=dt;
-    if(clock>=missile.nextSmokeAt){spawnSmoke(before,1.5);missile.nextSmokeAt=clock+.055;}
     if(missile.decoy){
       if(missile.decoy.life<=0||contacts(before,missile.p,objective,objective,31)){burst(objective,true);return false;}
     }else if(contacts(before,missile.p,previous,pos,22)){
@@ -890,7 +938,6 @@ function contacts(from,to,actorFrom,actorTo,radius){
   return length(add(offset,scale(step,t)))<radius;
 }
 function stepArena(dt,forward,previous){
-  arena.smoke=arena.smoke.filter(smoke=>{smoke.life-=dt;return smoke.life>0;});
   arena.sparks=arena.sparks.filter(spark=>{
     spark.p=add(spark.p,scale(spark.v,dt));spark.life-=dt;
     return spark.life>0;
@@ -923,7 +970,7 @@ function stepArena(dt,forward,previous){
       if(hit){
         hit.charge--;
         burst(round.p,hit.charge>0);
-        if(!hit.charge){chime(392);spawnSmoke(hit.p,1.55);}
+        if(!hit.charge)chime(392);
         continue;
       }
     }
@@ -937,6 +984,7 @@ function stepArena(dt,forward,previous){
     arena.rounds=arena.rounds.filter(round=>!round.hostile);
     arena.missiles=[];
     arena.decoys=[];
+    arena.flareBursts=[];
     if(arena.wave+1===waveSizes.length){
       arena.finished=true;
       arena.rounds=[];
@@ -1027,6 +1075,29 @@ function drawMap(){
   map.beginPath();map.moveTo(0,-10);map.lineTo(7,8);map.lineTo(0,4);map.lineTo(-7,8);map.closePath();map.fillStyle='#ffe3ad';map.fill();map.restore();
   map.font='18px system-ui';map.fillStyle='#d2e5d9';map.fillText('С',w-27,27);
 }
+function markMissile(missile){
+  const marker=$('missile-marker');
+  marker.hidden=!missile||paused;
+  if(marker.hidden)return;
+  const delta=sub(missile.p,camera.eye),depth=dot(delta,camera.forward);
+  const horizontal=dot(delta,camera.right),vertical=dot(delta,camera.up);
+  const x=horizontal/(Math.max(1,depth)*lens[0]),y=vertical/(Math.max(1,depth)*lens[1]);
+  const distance=Math.round(length(sub(missile.p,pos))/10)*10+' м';
+  if(depth>3&&Math.abs(x)<.83&&Math.abs(y)<.72){
+    marker.style.left=(50+x*50)+'%';
+    marker.style.top=clamp(50-y*50-4,15,84)+'%';
+    marker.textContent=distance;
+  }else if(depth<=3&&Math.abs(horizontal)<Math.abs(depth)*.70){
+    marker.style.left='50%';
+    marker.style.top='79%';
+    marker.textContent='Сзади · '+distance;
+  }else{
+    const top=depth>3&&Math.abs(x)<.83;
+    marker.style.left=top?'50%':horizontal<0?'12%':'88%';
+    marker.style.top=top?(vertical>0?'15%':'79%'):'53%';
+    marker.textContent=(top?(vertical>0?'↑ ':'↓ '):horizontal<0?'← ':'→ ')+distance;
+  }
+}
 function updateHud(){
   $('speed').textContent=Math.round(speed*3.6);
   $('altitude').textContent=Math.round(pos[1]);
@@ -1043,6 +1114,7 @@ function updateHud(){
   const warning=missile?length(sub(missile.p,pos))>460?'Ракета приближается':arena.decoyStock?'Ракета близко · X — ловушки':'Ракета близко · уклоняйся':'';
   threat.hidden=!missile||paused;
   if(threat.textContent!==warning)threat.textContent=warning;
+  markMissile(missile);
   $('damage').style.opacity=clamp(1-(clock-arena.hitAt)*2,0,1)*.65;
   $('roll-progress').textContent=progress.rollDone?'Выполнено':Math.floor(progress.roll/TAU*100)+'%';
   $('loop-progress').textContent=progress.loopDone?'Выполнено':Math.floor(progress.loop/TAU*100)+'%';
