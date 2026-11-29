@@ -32,6 +32,9 @@
 .flow{pointer-events:none;z-index:1}.combat-row{display:flex;justify-content:space-between;gap:6px;color:#e7dccc;font-size:12px;margin:5px 0}.threat{position:absolute;left:50%;top:25%;transform:translateX(-50%);padding:6px 10px;border:1px solid #ffb293;border-radius:7px;background:#572321eb;color:#ffe7d3;font-weight:700;font-size:13px;white-space:nowrap}.marker.locked{border-color:#f4d494;background:#372b1ce8;color:#fff0ce}
 .missile-marker{position:absolute;z-index:1;display:flex;align-items:center;gap:8px;transform:translate(-50%,-50%);padding:3px 6px;background:#351913ed;border:1px solid #ffac81;border-radius:4px;color:#ffefda;font-size:12px;font-weight:650;white-space:nowrap;text-shadow:0 1px 3px #29110d}.missile-marker::before{content:"";width:6px;height:6px;border:1px solid #ffaf7f;transform:rotate(45deg)}
 .flare-reflection{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 0% 88%,#ffb35f82 0%,transparent 23%),radial-gradient(ellipse at 100% 88%,#ffb35f82 0%,transparent 23%);pointer-events:none}
+.map-toggle{background:transparent;color:inherit;border:1px solid #93b0a36a;border-radius:5px;padding:2px 5px;font:inherit;letter-spacing:inherit;text-transform:uppercase}.map-toggle[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.stage.map-wide .panel{width:min(470px,calc(100% - 18px))}.stage.map-wide .map{display:block;height:auto;aspect-ratio:440/226;max-height:44dvh}
+@media(max-width:700px){.stage.map-wide .panel{top:calc(max(8px,env(safe-area-inset-top)) + 107px)}}
 .stage.impact-active :is(.top,.hud,.controls,.touch){visibility:hidden}
 @media(max-height:540px){.panel .stunts{display:none}.compass{display:none}.intro{bottom:60px}.intro h1{font-size:40px}.intro p{margin-bottom:9px}.map{display:none}}
 @media(max-width:700px){.top{top:max(8px,env(safe-area-inset-top))}.telemetry,.panel{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.keys .keybar{display:flex}.controls{bottom:max(8px,env(safe-area-inset-bottom))}.toast{bottom:132px}.intro{bottom:57px}.touch{bottom:53px}}
@@ -61,7 +64,7 @@
       <div class="telemetry"><div><small>Скорость</small><b id="speed">634</b><span>км/ч</span></div><div><small>Высота</small><b id="altitude">285</b><span>м</span></div></div>
       <div class="compass" aria-label="Курс"><div class="ticks"></div><span id="heading">000°</span></div>
       <aside class="panel" aria-label="Задания полёта">
-        <div class="maphead">Радар <span id="count">Волна 1 / 3</span></div>
+        <div class="maphead"><button class="map-toggle" id="map-toggle" type="button" aria-pressed="false" title="Радар / архипелаг (G)">Радар</button><span id="count">Волна 1 / 3</span></div>
         <canvas id="map" class="map" width="440" height="226" aria-label="Карта, сверху север"></canvas>
         <div class="shield" id="shield"><label for="shield-meter">Щит</label><meter id="shield-meter" min="0" max="100" low="30" high="65" optimum="100" value="100">100</meter><span id="shield-value">100%</span></div>
         <div class="combat-row" id="combat-row"><span id="cannon">Пушка готова</span><span id="decoy-count">ЛТЦ ∞</span></div>
@@ -90,6 +93,7 @@
       <div class="keygroup"><span class="keyseq"><kbd>Q</kbd><kbd>E</kbd></span> Бочка</div>
       <div class="keygroup"><span class="keyseq"><kbd>Shift</kbd><kbd>Ctrl</kbd></span> Тяга</div>
       <div class="keygroup"><kbd>F</kbd> Полный экран</div>
+      <div class="keygroup"><kbd>G</kbd> Карта архипелага</div>
     </div></details>
     <div class="modes" aria-label="Режимы полёта"><button class="mode" id="intercept" type="button" aria-pressed="true">Перехват</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
   </footer>
@@ -117,13 +121,24 @@ const angle = x => Math.atan2(Math.sin(x),Math.cos(x));
 const rgba = (hex,alpha=1) => [16,8,0].map(n => ((hex >> n)&255)/255).concat(alpha);
 
 const spawn = [0,285,1190];
+const world={west:-11200,east:11200,north:-14700,south:7300};
 const islands = [
   [-1180,-510,1280,720,475,'cliffs'], [1190,-1380,710,570,307,'harbor'],
   [1850,-2880,970,790,545,'volcano'], [-1120,-2860,1040,810,472],
   [330,-2490,545,410,30,'atoll'], [-1570,-5070,780,695,347],
   [1340,-5170,1090,760,369,'mesa'], [-2870,-1840,960,780,390],
   [-2560,-6120,1370,1000,465], [2410,-7030,1680,990,545],
-  [390,-8170,1140,720,398], [-2460,1640,1230,745,349]
+  [390,-8170,1140,720,398], [-2460,1640,1230,745,349],
+  [-5280,3580,1790,1250,585,'cliffs'],[-7680,2210,805,1060,228,'mesa'],
+  [-8670,-1610,1600,1220,485],[-6440,-4290,1210,1660,460,'mesa'],
+  [-8870,-6810,1400,920,505,'volcano'],[-6500,-9800,1460,1520,430],
+  [-3460,-11750,2380,1380,685,'cliffs'],[100,-12500,1170,1400,562,'mesa'],
+  [3600,-10600,1500,1130,435,'harbor'],[6720,-12230,1915,1250,690,'volcano'],
+  [8560,-9150,1450,1360,560,'mesa'],[5980,-7340,1550,1210,447,'cliffs'],
+  [9040,-5540,1390,1020,370],[6640,-2970,1480,1230,525,'harbor'],
+  [4760,-690,1300,960,413,'mesa'],[8360,780,1790,1260,512,'cliffs'],
+  [5120,3700,1650,900,353,'harbor'],[1790,4870,1910,1220,486],
+  [-1190,5830,790,580,39,'atoll']
 ];
 const waveSizes=[2,3,4];
 const roundSpeed=1220;
@@ -152,7 +167,8 @@ function timePeriod(phase){
   if(phase<.555)return 2;
   return 3;
 }
-const islandUniforms = new Float32Array(islands.flatMap(([x,z,rx,rz])=>[x,z,rx,rz]));
+const islandUniforms=new Float32Array(48);
+const atolls=[islands[4],islands.at(-1)];
 
 const skyVertex = `
 attribute vec2 aPosition;
@@ -242,7 +258,7 @@ void main(){
       vec2 q=(p-island.xy)/island.zw;
       float wobble=sin(q.x*8.+q.y*6.)*.066+sin(q.y*13.-q.x*5.)*.034;
       coast=max(coast,1.-smoothstep(.86,1.21,length(q)+wobble));
-      if(i==4)lagoon=1.-smoothstep(.48,.93,length(q)+wobble);
+      if(i==4||i==5)lagoon=max(lagoon,1.-smoothstep(.48,.93,length(q)+wobble));
     }
     vec3 sea=mix(vec3(.055,.255,.304),vec3(.15,.50,.46),coast);
     sea=mix(sea,vec3(.16,.66,.58),lagoon*.82);
@@ -404,12 +420,12 @@ function islandHeight(x,z,island){
   }
   return ordinary;
 }
-function buildTerrain(){
+function buildTerrain(terrainIslands=islands){
   const out=[];
   const steps=50;
   const sand=rgba(0xb8a986), shore=rgba(0xd1b897), moss=rgba(0x59765a);
   const basalt=rgba(0x515c55), summit=rgba(0x82887a);
-  for(const island of islands){
+  for(const island of terrainIslands){
     const [cx,cz,rx,rz,height,profile]=island;
     const vertices=Array.from({length:steps+1},(_,j)=>Array.from({length:steps+1},(_,i)=>{
       const x=cx+rx*1.11*(i*2/steps-1),z=cz+rz*1.11*(j*2/steps-1);
@@ -441,8 +457,18 @@ const landmarks=[
   {name:'Маяк',x:-440,z:-535},
   {name:'Бухта',x:1050,z:-1391},
   {name:'Атолл',x:330,z:-2490},
-  {name:'Вулкан',x:1850,z:-2880}
+  {name:'Вулкан',x:1850,z:-2880},
+  {name:'Западные утёсы',x:-5280,z:3580},
+  {name:'Северный хребет',x:-3460,z:-11750},
+  {name:'Восточная бухта',x:6640,z:-2970},
+  {name:'Южный атолл',x:-1190,z:5830}
 ];
+const harborDock=(()=>{
+  const z=landmarks[1].z;
+  let x=620;
+  while(x<1340&&islandHeight(x,z,islands[1])<3)x+=5;
+  return {x,z};
+})();
 function buildLandmarks(lights){
   const out=[];
   const stone=rgba(0xddd2b8),red=rgba(0x9a4941),iron=rgba(0x47565a),wood=rgba(0x9e7961);
@@ -468,9 +494,7 @@ function buildLandmarks(lights){
   tower(out,beacon.x,floor+43,beacon.z,11,11,3,iron);
   tower(lights,beacon.x,floor+46,beacon.z,7,7,8,rgba(0xffd396));
   tower(out,beacon.x,floor+54,beacon.z,11,.5,10,red);
-  const dockZ=landmarks[1].z;
-  let dockX=620;
-  while(dockX<1340&&islandHeight(dockX,dockZ,islands[1])<3)dockX+=5;
+  const {x:dockX,z:dockZ}=harborDock;
   box(dockX-89,4,dockZ,188,5,30,wood);
   for(let i=0;i<6;i++)for(const side of [-1,1]){
     box(dockX-i*31,0,dockZ+side*13,4,12,4,iron);
@@ -579,6 +603,7 @@ const progress={roll:0,loop:0,rollDone:false,loopDone:false};
 const lens=[1,.57];
 const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=cruiseSpeed, throttle=.5, airDistance=0;
+let wideMap=false,lastCoastEye=null;
 let mode='intercept', cameraMode=0, started=false, paused=false, error=false;
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
 let camera, trails=[[],[]], audio;
@@ -602,7 +627,8 @@ function initializeGraphics(){
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const lights=[], droneLights=[], landmarkLights=[], jet=buildJet(lights);
   return {
-    sky,mesh,screen,terrain:buffer(buildTerrain()),landmarks:buffer(buildLandmarks(landmarkLights)),landmarkLights:buffer(landmarkLights),
+    sky,mesh,screen,terrain:islands.map(island=>({island,data:buffer(buildTerrain([island]))})),
+    landmarks:buffer(buildLandmarks(landmarkLights)),landmarkLights:buffer(landmarkLights),
     jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
     round:buffer(buildBolt(0xe5c9a1,.53,19)), tracer:buffer(buildBolt(0xffdfaa,.71,30)),
@@ -610,6 +636,7 @@ function initializeGraphics(){
     missile:buffer(buildMissile()), missileFire:buffer(buildBolt(0xff8d50,2.5,23)),
     spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xffab62,2.1,4,true)),
     glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),
+    spray:buffer(buildGlare(0xb2e9ed)),dust:buffer(buildGlare(0xb58a66)),
     exhaust:gl.createBuffer()
   };
 }
@@ -654,9 +681,14 @@ function impactView(){
     eye=blend(close,eye,wide);
     look=blend(add(rocket,scale(impact.direction,13)),look,wide);
   }
+  if(impact.crash){
+    const front=[Math.sin(yaw),0,-Math.cos(yaw)],right=[Math.cos(yaw),0,Math.sin(yaw)];
+    eye=add(add(add(impact.point,scale(right,impact.side*(53+11*swing))),scale(front,-22+36*swing)),[0,23+7*swing,0]);
+    look=t<impact.contact?blend(impactPlanePosition(),impact.point,.48):add(impact.point,[0,5-swing*3,0]);
+  }
   eye[1]=Math.max(eye[1],clearance(eye,11));
   const forward=norm(sub(look,eye));
-  const side=norm(cross(forward,impact.axes[1]));
+  const side=norm(cross(forward,impact.crash?[0,1,0]:impact.axes[1]));
   const right=length(side)>.1?side:impact.axes[0];
   camera={eye,forward,right,up:cross(right,forward),offsetFromJet:sub(eye,impact.jet)};
 }
@@ -789,19 +821,66 @@ function renderAirflow(){
     flowContext.stroke();
   }
 }
+function updateCoastUniforms(eye){
+  if(lastCoastEye&&Math.hypot(eye[0]-lastCoastEye[0],eye[2]-lastCoastEye[2])<190)return;
+  lastCoastEye=eye.slice();
+  const nearby=islands.filter(island=>!atolls.includes(island))
+    .map(island=>({island,d:Math.hypot(eye[0]-island[0],eye[2]-island[1])-Math.max(island[2],island[3])}))
+    .sort((a,b)=>a.d-b.d).slice(0,10).map(item=>item.island);
+  nearby.splice(4,0,...atolls);
+  islandUniforms.set(nearby.flatMap(island=>island.slice(0,4)));
+}
+function impactPlanePosition(){
+  if(!impact?.crash)return pos;
+  const before=1-clamp(impact.elapsed/impact.contact,0,1);
+  const forward=scale(impact.axes[2],-1);
+  const pullback=impact.surface?64:32;
+  return add(impact.jet,scale(forward,-before*pullback));
+}
 function renderWreck(){
   const t=impact.elapsed-impact.contact;
   graphics.wreck.forEach(({center,data},i)=>{
     const side=i===0?-1:i===1?1:0;
     const position=add(impact.jet,localVector(add(center,[t*side*19,t*(i===2?4:2)-t*t*13,t*(i===2?12:-5-i*3)]),impact.axes));
+    if(impact.kind==='water'&&position[1]<-.7)return;
     const tumble=jetAxes(t*(.65+i*.3),t*(side*.65-.47),t*(side*3.15+(i-2)*.27));
     draw(data,position,tumble.map(axis=>localVector(axis,impact.axes)));
   });
 }
+function renderSurfaceCrash(t){
+  const water=impact.kind==='water';
+  const particles=water?34:24;
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  for(let i=0;i<particles;i++){
+    const a=i*2.399963,reach=9+i%8*3.8;
+    const rise=water?28+i%9*4.1:12+i%8*2.9;
+    const x=impact.point[0]+Math.cos(a)*reach*t,z=impact.point[2]+Math.sin(a)*reach*t;
+    const y=impact.point[1]+.2+rise*t-(water?26:14)*t*t;
+    const alpha=Math.max(0,1-t*(water?.83:.57))*smooth(0,.14,t);
+    if(y<=surfaceHeight([x,y,z]))continue;
+    renderGlare(water?graphics.spray:graphics.dust,[x,y,z],water?1.75+t*.95:3.9+t*7,alpha);
+  }
+  if(water){
+    const radius=3+31*t;
+    const spread=Array.from({length:39},(_,i)=>{
+      const a=i*TAU/38;
+      return {position:add(impact.point,[Math.cos(a)*radius,.22,Math.sin(a)*radius]),born:clock-t*.61};
+    });
+    renderTrail(spread,1.15,[.62,.85,.89],.49+t*.47,0,.78);
+  }
+}
 function renderImpactEffects(){
   const t=impact.elapsed-impact.contact, missile=impact.kind==='missile';
   if(t<0){
+    if(impact.surface)return;
     const progress=clamp(impact.elapsed/impact.contact,0,1);
+    if(impact.drone){
+      const drone=impact.drone,axes=jetAxes(drone.yaw,drone.pitch,drone.bank);
+      const p=add(drone.p,scale(norm(drone.v),-(1-progress)*47));
+      draw(graphics.drone,p,axes);
+      draw(graphics.droneLights,p,axes,1);
+      return;
+    }
     const p=replayProjectile(progress);
     const axes=directionAxes(impact.direction);
     draw(missile?graphics.missile:graphics.enemyTracer,p,axes,1);
@@ -824,6 +903,11 @@ function renderImpactEffects(){
   }
   gl.enable(gl.BLEND);
   gl.depthMask(false);
+  if(impact.surface)renderSurfaceCrash(t);
+  if(impact.kind==='water'){
+    gl.depthMask(true);
+    return;
+  }
   if(missile){
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     for(let i=0;i<11;i++){
@@ -861,21 +945,30 @@ function render(axes){
   gl.vertexAttribPointer(sky.position,2,gl.FLOAT,false,0,0);
   for(const index of [mesh.position,mesh.normal,mesh.color])if(index!==sky.position)gl.disableVertexAttribArray(index);
   setCameraUniforms(sky.u);
+  updateCoastUniforms(camera.eye);
   gl.uniform4fv(sky.u.uIslands,islandUniforms);
   gl.uniform1f(sky.u.uTime,clock);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(mesh.handle);setCameraUniforms(mesh.u);
-  draw(terrain,[0,0,0],identity);
+  for(const {island,data} of terrain){
+    const delta=[island[0]-camera.eye[0],-camera.eye[1],island[1]-camera.eye[2]];
+    const reach=Math.max(island[2],island[3])+island[4];
+    if(Math.hypot(delta[0],delta[2])<17200+reach&&dot(delta,camera.forward)>-reach){
+      draw(data,[0,0,0],identity);
+    }
+  }
   draw(graphics.landmarks,[0,0,0],identity);
   draw(graphics.landmarkLights,[0,0,0],identity,1);
   if(impact&&impact.elapsed>=impact.contact){
     renderWreck();
   }else if(impact||cameraMode!==2){
-    draw(jet,pos,axes);
-    draw(graphics.jetLights,pos,axes,1);
+    const aircraft=impactPlanePosition();
+    draw(jet,aircraft,axes);
+    draw(graphics.jetLights,aircraft,axes,1);
   }
   for(const drone of arena.drones){
+    if(drone===impact?.drone)continue;
     const droneAxes=jetAxes(drone.yaw,drone.pitch,drone.bank);
     draw(graphics.drone,drone.p,droneAxes);
     draw(graphics.droneLights,drone.p,droneAxes,1);
@@ -955,23 +1048,67 @@ function clearance(point,margin){
   for(const island of islands)floor=Math.max(floor,islandHeight(point[0],point[2],island)+margin);
   return floor;
 }
+function surfaceHeight(point){
+  const [x,,z]=point;
+  let height=0;
+  for(const island of islands)height=Math.max(height,islandHeight(x,z,island));
+  const beacon=landmarks[0];
+  if(Math.hypot(x-beacon.x,z-beacon.z)<11){
+    height=Math.max(height,islandHeight(beacon.x,beacon.z,islands[0])+64);
+  }
+  if(x>=harborDock.x-183&&x<=harborDock.x+5&&Math.abs(z-harborDock.z)<15)height=Math.max(height,9);
+  return height;
+}
+function surfaceCollision(previous,next,axes){
+  if(Math.min(previous[1],next[1])>830)return null;
+  const probes=[[0,-1.6,0],[0,0,-8.6],[7.4,-.35,2.4],[-7.4,-.35,2.4],[0,-.6,5.9]]
+    .map(probe=>localVector(probe,axes));
+  const steps=Math.max(1,Math.ceil(length(sub(next,previous))/2.2));
+  for(let i=1;i<=steps;i++){
+    const center=blend(previous,next,i/steps);
+    for(const probe of probes){
+      const p=add(center,probe),height=surfaceHeight(p);
+      if(p[1]<=height)return {center,point:[p[0],height,p[2]],kind:height>0?'ground':'water'};
+    }
+  }
+  return null;
+}
+function spawnLocations(count,random=Math.random){
+  const locations=[];
+  for(let i=0;i<count;i++){
+    let best=null,bestSpacing=-1;
+    for(let attempt=0;attempt<80;attempt++){
+      const x=mix(world.west+480,world.east-480,random());
+      const z=mix(world.north+480,world.south-480,random());
+      const point=[x,0,z],fromPlayer=Math.hypot(x-pos[0],z-pos[2]);
+      const fromOthers=Math.min(Infinity,...locations.map(other=>Math.hypot(x-other[0],z-other[2])));
+      const spacing=Math.min(fromPlayer-2150,fromOthers-2900);
+      if(spacing>bestSpacing||!best){best=point;bestSpacing=spacing;}
+      if(spacing>=0)break;
+    }
+    best[1]=Math.max(clearance(best,155),240+random()*455);
+    locations.push(best);
+  }
+  return locations;
+}
 function launchWave(){
-  const n=waveSizes[arena.wave], forward=[Math.sin(yaw),0,-Math.cos(yaw)], right=[Math.cos(yaw),0,Math.sin(yaw)];
-  arena.drones=Array.from({length:n},(_,i)=>{
-    const side=i-(n-1)*.5;
-    const entry=add(add(pos,scale(forward,890+i*170)),scale(right,side*340));
-    const p=add(add(pos,scale(forward,1480+i*270+arena.wave*125)),scale(right,side*520));
-    p[1]=Math.max(clearance(p,95),p[1]+85+Math.sin(i*1.9)*115);
-    entry[1]=Math.max(p[1]-24,clearance(entry,95));
+  const n=waveSizes[arena.wave];
+  arena.drones=spawnLocations(n).map((p,i)=>{
+    const side=Math.random()<.5?-1:1;
+    const headingToPlayer=Math.atan2(pos[0]-p[0],p[2]-pos[2]);
+    const course=headingToPlayer+side*mix(.33,1.05,Math.random());
+    const leg=mix(720,1480,Math.random());
+    const entry=add(p,[Math.sin(course)*leg,0,-Math.cos(course)*leg]);
+    entry[1]=Math.max(p[1],clearance(entry,120));
     const heading=Math.atan2(entry[0]-p[0],p[2]-entry[2]),cruise=158+arena.wave*17+i*6;
     return {p,previous:p,yaw:heading,pitch:0,bank:0,turnRate:0,cruise,
-      entry,entryUntil:clock+2.6+i*.42,
+      entry,entryUntil:clock+mix(3,6.8,Math.random()),
       v:[Math.sin(heading)*cruise,0,-Math.cos(heading)*cruise],charge:4+arena.wave,
-      breakUntil:0,breakSide:side<0?1:-1,nextShotAt:clock+3.2+i*.57,chargeUntil:null};
+      breakUntil:0,breakSide:side,nextShotAt:clock+3.2+i*.57,chargeUntil:null};
   });
   arena.nextLaunchAt=clock+3.1;
   arena.nextWaveAt=null;
-  setToast(`Волна ${arena.wave+1} · дронов: ${n}`);
+  setToast(`Волна ${arena.wave+1} · дронов: ${n} · G — карта`);
 }
 function targetInfo(){
   const forward=scale(jetAxes(yaw,pitch,roll)[2],-1);
@@ -1038,7 +1175,8 @@ function stepDrone(drone,dt,forward){
   const aboveTerrain=clearance(add(drone.p,scale(nose,190)),82)-drone.p[1];
   const climb=breaking?.14+drone.breakSide*.045:clamp(Math.atan2(lead[1],Math.hypot(lead[0],lead[2])),-.35,.43);
   drone.pitch=mix(drone.pitch,Math.max(climb,clamp(aboveTerrain/200,-.5,.55)),1-Math.exp(-dt*3.5));
-  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-drone.cruise*(breaking?1.1:1));
+  const transit=smooth(1300,4200,range)*138;
+  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-(drone.cruise*(breaking?1.1:1)+transit));
   drone.previous=drone.p;
   drone.p=add(drone.p,scale(drone.v,dt));
   drone.p[1]=Math.max(drone.p[1],clearance(drone.p,48));
@@ -1085,11 +1223,15 @@ function releaseFlarePair(pair){
 }
 function beginImpact(projectile,kind){
   const axes=jetAxes(yaw,pitch,roll),offset=sub(projectile.p,pos);
-  const point=add(pos,scale(offset,Math.min(1,6/Math.max(length(offset),1))));
+  const surface=kind==='ground'||kind==='water';
+  const crash=surface||kind==='drone';
+  const point=surface?projectile.p.slice():add(pos,scale(offset,Math.min(1,6/Math.max(length(offset),1))));
   const direction=length(projectile.v)>.1?norm(projectile.v):scale(axes[2],-1);
   const missile=kind==='missile';
-  impact={elapsed:0,jet:pos.slice(),axes,point,direction,kind,side:dot(direction,axes[0])>0?-1:1,
-    contact:missile?missileImpactContact:impactContact,duration:missile?missileImpactLength:impactLength};
+  if(crash)arena.shield=0;
+  impact={elapsed:0,jet:pos.slice(),axes,point,direction,kind,surface,crash,drone:projectile.drone,
+    side:dot(direction,axes[0])>0?-1:1,contact:missile?missileImpactContact:crash?.57:impactContact,
+    duration:missile?missileImpactLength:crash?2.45:impactLength};
   held.clear();touches.clear();mouseFiring=false;setMouseAim(null);
   $('toast').hidden=true;
   stage.classList.toggle('impact-active',true);
@@ -1186,7 +1328,13 @@ function stepArena(dt,forward,previous){
   const firing=mouseFiring||pressed('Space');
   arena.heat=Math.max(0,arena.heat-dt*(arena.jammed?.50:firing?.12:.42));
   if(arena.jammed&&arena.heat<.28)arena.jammed=false;
-  for(const drone of arena.drones)stepDrone(drone,dt,forward);
+  for(const drone of arena.drones){
+    stepDrone(drone,dt,forward);
+    if(contacts(drone.previous,drone.p,previous,pos,17)){
+      beginImpact({p:blend(drone.p,pos,.5),v:drone.v,drone},'drone');
+      return;
+    }
+  }
   if(firing||clock<=arena.queuedShotUntil)fireCannon();
   stepMissiles(dt,previous);
   if(impact)return;
@@ -1252,12 +1400,11 @@ function simulate(dt){
   const axes=jetAxes(yaw,pitch,roll), previous=pos;
   pos=add(pos,scale(axes[2],-speed*dt));
   airDistance+=speed*dt;
-  const floor=clearance(pos,31);
-  if(pos[1]<floor){
-    if(previous[1]>=floor&&pitch<-.06)setToast('Автовыравнивание у поверхности');
-    pos[1]=floor;
-    if(Math.sin(pitch)<0)pitch=0;
-    if(!progress.loopDone)progress.loop=0;
+  const contact=surfaceCollision(previous,pos,axes);
+  if(contact){
+    pos=contact.center;
+    beginImpact({p:contact.point,v:scale(axes[2],-speed)},contact.kind);
+    return;
   }
   if(mode==='intercept')stepArena(dt,scale(axes[2],-1),previous);
   if(clock>=trailSample){
@@ -1272,8 +1419,8 @@ function simulate(dt){
 }
 function drawMap(){
   const w=mapCanvas.width,h=mapCanvas.height;
-  const centerX=pos[0],centerZ=pos[2];
-  const unit=mode==='intercept'?.061:.046;
+  const centerX=wideMap?(world.west+world.east)*.5:pos[0],centerZ=wideMap?(world.north+world.south)*.5:pos[2];
+  const unit=wideMap?Math.min((w-24)/(world.east-world.west),(h-18)/(world.south-world.north)):mode==='intercept'?.061:.046;
   const point=p=>[w*.5+(p[0]-centerX)*unit,h*.5+(p[2]-centerZ)*unit];
   map.clearRect(0,0,w,h);
   map.strokeStyle='#72918c2b';map.lineWidth=1;
@@ -1286,6 +1433,7 @@ function drawMap(){
   }
   for(const [x,z,rx,rz,,profile] of islands){
     const [px,py]=point([x,0,z]);
+    if(px<-rx*unit*1.2||px>w+rx*unit*1.2||py<-rz*unit*1.2||py>h+rz*unit*1.2)continue;
     map.beginPath();
     for(let i=0;i<=42;i++){
       const a=i*TAU/42, irregular=1+.10*Math.sin(a*4)+.08*Math.cos(a*7);
@@ -1299,13 +1447,18 @@ function drawMap(){
       map.fillStyle='#367776';map.fill();
     }
   }
-  map.font='15px system-ui';
+  map.font=wideMap?'14px system-ui':'15px system-ui';
+  const labels=[];
   for(const mark of landmarks){
     const [x,y]=point([mark.x,0,mark.z]);
-    if(x<8||x>w-63||y<17||y>h-10)continue;
+    if(x<8||x>w-8||y<8||y>h-8)continue;
     map.fillStyle='#c9e8dd';
     map.fillRect(x-2,y-2,4,4);
-    map.fillText(mark.name,x+6,y+4);
+    const width=map.measureText(mark.name)?.width??mark.name.length*7;
+    const label={left:x+6,right:x+6+width,top:y-9,bottom:y+5};
+    if(label.right>w-2||labels.some(other=>label.left<other.right&&label.right>other.left&&label.top<other.bottom&&label.bottom>other.top))continue;
+    map.fillText(mark.name,label.left,y+4);
+    labels.push(label);
   }
   for(const drone of arena.drones){
     const [x,y]=point(drone.p),px=clamp(x,8,w-8),py=clamp(y,8,h-8);
@@ -1317,9 +1470,17 @@ function drawMap(){
     map.fillStyle='#ff724d';
     map.fillRect(clamp(x,5,w-5)-3,clamp(y,5,h-5)-3,6,6);
   }
-  map.save();map.translate(...point(pos));map.rotate(yaw);
+  const [pilotX,pilotY]=point(pos);
+  map.save();map.translate(clamp(pilotX,8,w-8),clamp(pilotY,8,h-8));map.rotate(yaw);
   map.beginPath();map.moveTo(0,-10);map.lineTo(7,8);map.lineTo(0,4);map.lineTo(-7,8);map.closePath();map.fillStyle='#ffe3ad';map.fill();map.restore();
   map.font='18px system-ui';map.fillStyle='#d2e5d9';map.fillText('С',w-27,27);
+}
+function toggleMap(){
+  wideMap=!wideMap;
+  stage.classList.toggle('map-wide',wideMap);
+  $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';
+  $('map-toggle').setAttribute('aria-pressed',wideMap);
+  drawMap();
 }
 function markMissile(missile){
   const marker=$('missile-marker');
@@ -1513,7 +1674,8 @@ function pause(value){
   if(!value&&arena.shield===0)return;
   paused=value;
   $('pause').hidden=!value;$('touch').hidden=value;
-  $('pause-title').textContent=arena.shield===0?'Самолёт потерян':'Полёт на паузе';
+  const causes={water:'Столкновение с водой',ground:'Столкновение с рельефом',drone:'Столкновение с дроном'};
+  $('pause-title').textContent=arena.shield===0?causes[impact?.kind]??'Самолёт потерян':'Полёт на паузе';
   $('resume').hidden=arena.shield===0;
   $('pause-button').setAttribute('aria-label',value?'Продолжить полёт':'Пауза');
   arena.queuedShotUntil=-1;
@@ -1575,6 +1737,7 @@ window.addEventListener('keydown',event=>{
     case 'KeyC': if(!error&&!event.ctrlKey)changeCamera();break;
     case 'KeyM': if(!error&&!event.ctrlKey)toggleMouse();break;
     case 'KeyF': if(!event.ctrlKey)toggleFullscreen();break;
+    case 'KeyG': if(!event.ctrlKey)toggleMap();break;
     case 'KeyX':
       if(!event.ctrlKey&&canShoot()){
         held.add('KeyX');
@@ -1607,6 +1770,7 @@ $('start').addEventListener('click',start);
 $('time').addEventListener('click',advanceTime);
 $('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
+$('map-toggle').addEventListener('click',toggleMap);
 $('view').addEventListener('click',changeCamera);
 $('pause-button').addEventListener('click',()=>pause(!paused));
 $('resume').addEventListener('click',()=>pause(false));
