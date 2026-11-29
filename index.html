@@ -18,13 +18,26 @@
 
 .stage.cursor-flight{cursor:crosshair}.cursor-center{position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);color:#e5fff1b8;filter:drop-shadow(0 1px 2px #16383c)}.cursor-center::before,.cursor-center::after{content:"";position:absolute;inset:0;margin:auto;background:currentColor}.cursor-center::before{width:24px;height:1px}.cursor-center::after{height:24px;width:1px}
 #time{min-width:96px}#time span{min-width:47px;text-align:left}#time svg{flex-shrink:0}#mouse{white-space:nowrap}
-@media(max-width:900px){.keybar .keygroup:last-child{display:none}}
 @media(max-width:700px){#time{min-width:34px}}
 @media (any-pointer:coarse) and (not (any-pointer:fine)){#mouse{display:none}}
+.shell{display:block}.stage{height:100vh;height:100dvh;min-height:0}.stage:fullscreen{width:100%;height:100%}.stage:focus{outline:none}
+.top{position:absolute;z-index:4;top:max(14px,env(safe-area-inset-top));left:var(--side);right:var(--side);height:auto;padding:0;pointer-events:none}
+.top button,.controls button,.keys{pointer-events:auto}.brand{text-shadow:0 1px 9px #12212f}.mark,.keys{background:#17252ed9}.brand small{color:#d9e6df}
+.telemetry,.compass,.panel{top:calc(max(14px,env(safe-area-inset-top)) + 54px)}
+.controls{position:absolute;z-index:2;bottom:max(16px,env(safe-area-inset-bottom));left:var(--side);right:var(--side);min-height:0;padding:0;pointer-events:none;align-items:end}
+.keys{border:1px solid #8ea6a95e;border-radius:8px;padding:8px 10px;color:#e0ece5}.keys .keybar{margin-top:8px;max-width:285px}.keys summary{cursor:pointer;font-size:13px}.controls .mode{background:#1a252ce8}
+.controls .mode[aria-pressed=true]{background:#233832}.intro{bottom:72px}.toast{bottom:73px}.objective-icon{color:#ffc69b;border-color:#ab7b69}
+.shield{display:flex;align-items:center;gap:7px;min-height:22px;color:#e7dccc;font-size:13px}.shield meter{width:100%;accent-color:var(--mint)}.shield meter::-webkit-meter-optimum-value{background:#a5decc}.shield meter::-webkit-meter-suboptimum-value,.shield meter::-webkit-meter-even-less-good-value{background:#ff906d}
+.marker{border-color:#ffb681bd;background:#4c251fd9;color:#ffe4c7}.marker.locked{border-color:#c8f6df;background:#143d33;color:#d6ffe6}.damage{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 12vw #e05935;opacity:0}.cursor-center{z-index:1}.touch{bottom:70px}
+@media(max-height:540px){.panel .stunts{display:none}.compass{display:none}.intro{bottom:60px}.intro h1{font-size:40px}.intro p{margin-bottom:9px}.map{display:none}}
+@media(max-width:700px){.top{top:max(8px,env(safe-area-inset-top))}.telemetry,.panel{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.keys .keybar{display:flex}.controls{bottom:max(8px,env(safe-area-inset-bottom))}.toast{bottom:132px}.intro{bottom:57px}.touch{bottom:53px}}
+@media(max-width:355px){.brand small{display:none}.brand strong{font-size:13px}.mark{display:none}.controls .mode{padding-inline:7px}}
 </style>
 </head>
 <body>
 <main class="shell">
+  <section class="stage" id="stage" aria-label="Игровой экран" tabindex="-1">
+    <canvas class="scene" id="scene" aria-hidden="true"></canvas><div class="vignette"></div>
   <header class="top">
     <div class="brand"><div class="mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3l2.5 7 6.5 5v2l-7-2.5v4l2 2h-8l2-2v-4L3 17v-2l6.5-5z"/></svg></div><div><strong>Тихий горизонт</strong><small>Архипелаг Лира</small></div></div>
     <div class="actions">
@@ -32,46 +45,46 @@
       <button class="icon" id="sound" type="button" aria-label="Включить звук" aria-pressed="false" title="Звук"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="sound-wave" d="m17 10 4 4m0-4-4 4"/></svg><span>Звук</span></button>
       <button class="icon" id="view" type="button" aria-label="Переключить камеру" title="Камера (C)"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="3"/></svg><span>Камера</span></button>
       <button class="icon" id="pause-button" type="button" aria-label="Пауза" title="Пауза (P)" disabled><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
-      <button class="icon" id="full" type="button" aria-label="Полный экран" title="Полный экран"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5m-5 11h5v-5m-11 5H4v-5"/></svg></button>
+      <button class="icon" id="full" type="button" aria-label="Полный экран" aria-pressed="false" title="Полный экран (F)"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path id="full-icon" d="M9 4H4v5m11-5h5v5m-5 11h5v-5m-11 5H4v-5"/></svg></button>
     </div>
   </header>
-  <section class="stage" id="stage" aria-label="Игровой экран">
-    <canvas class="scene" id="scene" aria-hidden="true"></canvas><div class="vignette"></div>
     <div class="hud">
+      <div class="damage" id="damage" aria-hidden="true"></div>
       <span class="cursor-center" id="cursor-center" hidden aria-hidden="true"></span>
       <div class="telemetry"><div><small>Скорость</small><b id="speed">468</b><span>км/ч</span></div><div><small>Высота</small><b id="altitude">420</b><span>м</span></div></div>
       <div class="compass" aria-label="Курс"><div class="ticks"></div><span id="heading">000°</span></div>
       <aside class="panel" aria-label="Задания полёта">
-        <div class="maphead">Маршрут <span id="count">0 / 7</span></div>
+        <div class="maphead">Радар <span id="count">Волна 1 / 3</span></div>
         <canvas id="map" class="map" width="440" height="226" aria-label="Карта, сверху север"></canvas>
-        <div class="objective"><span class="objective-icon" aria-hidden="true">◎</span><div><strong id="objective">Кольцо у мыса</strong><small id="distance">лети к первому кольцу</small></div></div>
+        <div class="shield" id="shield"><label for="shield-meter">Щит</label><meter id="shield-meter" min="0" max="100" low="30" high="65" optimum="100" value="100">100</meter><span id="shield-value">100%</span></div>
+        <div class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><strong id="objective">Перехват дронов</strong><small id="distance">Пробел или клик · импульс</small></div></div>
         <div class="stunts"><div class="stunt"><span>Бочка</span><span id="roll-progress">0%</span></div><div class="stunt"><span>Мёртвая петля</span><span id="loop-progress">0%</span></div></div>
       </aside>
       <div class="marker" id="marker" hidden aria-hidden="true"></div>
       <div class="intro" id="intro">
         <div class="eyebrow">Полёт над океаном</div><h1>Тихий<br>горизонт</h1>
-        <p>Пройди маршрут между островами<br>или выбери свой курс.</p>
+        <p>Перехвати дронов над островами<br>или выбери свободный полёт.</p>
         <button class="primary" id="start" type="button"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>Начать полёт</button>
       </div>
-      <div class="status" id="status">Готов к полёту</div>
       <div class="toast" id="toast" role="status" hidden></div>
     </div>
     <div class="touch" id="touch" aria-label="Сенсорное управление" hidden>
       <div><button class="spacer" tabindex="-1" aria-hidden="true"></button><button data-key="KeyW" aria-label="Поднять нос">↑</button><button class="spacer" tabindex="-1" aria-hidden="true"></button><button data-key="KeyA" aria-label="Вираж влево">←</button><button data-key="KeyS" aria-label="Опустить нос">↓</button><button data-key="KeyD" aria-label="Вираж вправо">→</button><button data-key="KeyQ" aria-label="Бочка влево">Q</button><button data-key="KeyE" aria-label="Бочка вправо">E</button></div>
-      <div class="throttle"><button data-key="ShiftLeft" aria-label="Добавить тягу">+</button><button data-key="ControlLeft" aria-label="Убавить тягу">−</button></div>
+      <div class="throttle"><button data-key="Space" id="touch-pulse" aria-label="Выпустить импульс">◇</button><button data-key="ShiftLeft" aria-label="Добавить тягу">+</button><button data-key="ControlLeft" aria-label="Убавить тягу">−</button></div>
     </div>
-    <div class="pause" id="pause" hidden><div><h2>Полёт на паузе</h2><button class="primary" id="resume" type="button">Продолжить</button> <button class="mode" id="reset" type="button">Начать заново</button></div></div>
-  </section>
+    <div class="pause" id="pause" hidden><div><h2 id="pause-title">Полёт на паузе</h2><button class="primary" id="resume" type="button">Продолжить</button> <button class="mode" id="reset" type="button">Начать заново</button></div></div>
   <footer class="controls">
-    <div class="keybar" aria-label="Клавиши управления">
+    <details class="keys"><summary>Управление</summary><div class="keybar" aria-label="Клавиши управления">
+      <div class="keygroup"><kbd>Пробел</kbd> / клик · импульс</div>
       <div class="keygroup"><span class="keyseq"><kbd>W</kbd><kbd>S</kbd></span> Тангаж / петля</div>
       <div class="keygroup"><span class="keyseq"><kbd>A</kbd><kbd>D</kbd></span> Вираж</div>
       <div class="keygroup"><span class="keyseq"><kbd>Q</kbd><kbd>E</kbd></span> Бочка</div>
       <div class="keygroup"><span class="keyseq"><kbd>Shift</kbd><kbd>Ctrl</kbd></span> Тяга</div>
-      <div class="keygroup"><kbd>R</kbd> На маршрут</div>
-    </div>
-    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="route" type="button" aria-pressed="true">Маршрут</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
+      <div class="keygroup"><kbd>F</kbd> Полный экран</div>
+    </div></details>
+    <div class="modes" aria-label="Режимы полёта"><button class="mode" id="intercept" type="button" aria-pressed="true">Перехват</button><button class="mode" id="free" type="button" aria-pressed="false">Свободный полёт</button><button class="mode" id="mouse" type="button" aria-pressed="true" title="Мышь управляет полётом в игровой зоне. M переключает управление.">Мышь</button></div>
   </footer>
+  </section>
 </main>
 <script>
 'use strict';
@@ -94,15 +107,6 @@ const blend = (a,b,t) => a.map((x,i) => mix(x,b[i],t));
 const angle = x => Math.atan2(Math.sin(x),Math.cos(x));
 const rgba = (hex,alpha=1) => [16,8,0].map(n => ((hex >> n)&255)/255).concat(alpha);
 
-const gates = [
-  {p:[0,420,335], name:'Кольцо у мыса'},
-  {p:[260,455,-610], name:'Южная бухта'},
-  {p:[770,520,-1550], name:'Над проливом'},
-  {p:[890,605,-2685], name:'Солнечный перевал'},
-  {p:[420,660,-3730], name:'Западный берег'},
-  {p:[-415,560,-4590], name:'Острова Лиры'},
-  {p:[-555,470,-5750], name:'Открытый океан'}
-];
 const spawn = [0,420,1190];
 const islands = [
   [-1180,-510,1280,720,475], [1190,-1380,710,570,307],
@@ -112,7 +116,8 @@ const islands = [
   [-2560,-6120,1370,1000,465], [2410,-7030,1680,990,545],
   [390,-8170,1140,720,398], [-2460,1640,1230,745,349]
 ];
-const ringRadius=154;
+const waveSizes=[2,3,4];
+const pulseSpeed=520;
 const dayLength=180;
 const timePresets=[
   {phase:.045,label:'Рассвет',icon:'M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2'},
@@ -393,13 +398,21 @@ function buildTerrain(){
   }
   return out;
 }
-function buildRing(radius,tubeRadius,color){
+function buildDrone(lights){
   const out=[];
-  const pos=(a,b)=>[(radius+Math.cos(b)*tubeRadius)*Math.cos(a),(radius+Math.cos(b)*tubeRadius)*Math.sin(a),Math.sin(b)*tubeRadius];
-  for(let i=0;i<96;i++)for(let j=0;j<8;j++){
-    const a=TAU*i/96,b=TAU*j/8,c=TAU*(i+1)/96,d=TAU*(j+1)/8;
-    quad(out,pos(a,b),pos(c,b),pos(c,d),pos(a,d),color);
+  const hull=rgba(0x9c665d), edge=rgba(0x402e44), bottom=rgba(0x634759);
+  const outline=[[0,0,-16],[-18,0,6],[-13,0,13],[0,0,7],[13,0,13],[18,0,6]];
+  foil(out,outline,[0,3,0],hull,bottom,edge);
+  tube(out,[[0,0,-16,.02,.02],[0,0,-8,4.3,3.6],[0,0,5,4.7,4],[0,0,11,2.6,2.2],[0,0,12,.02,.02]],[edge,hull,bottom,edge]);
+  for(const side of [-1,1]){
+    const x=side*13;
+    tube(lights,[[x,.6,1,.08,.08],[x,.6,4,1.5,1],[x,.6,9,1.3,.8],[x,.6,13,.06,.06]],Array(3).fill(rgba(0xffa976)));
   }
+  return out;
+}
+function buildPulse(color,size){
+  const out=[];
+  tube(out,[[0,0,-17,.01,.01],[0,0,-4,size,size],[0,0,4,size*.8,size*.8],[0,0,15,.01,.01]],Array(3).fill(rgba(color)),8);
   return out;
 }
 function buffer(data){
@@ -416,13 +429,6 @@ function jetAxes(yaw,pitch,roll){
   const right=add(scale(levelRight,Math.cos(roll)),scale(levelUp,Math.sin(roll)));
   return [right,cross(right,forward),scale(forward,-1)];
 }
-const gateAxes=gates.map(({p},i)=>{
-  const from=gates[i-1]?.p??spawn;
-  const back=norm(sub(from,p));
-  const right=norm(cross([0,1,0],back));
-  return [right,cross(back,right),back];
-});
-
 const mapCanvas=$('map');
 const map=mapCanvas.getContext('2d');
 const held=new Set(), touches=new Map();
@@ -430,23 +436,28 @@ const progress={roll:0,loop:0,rollDone:false,loopDone:false};
 const lens=[1,.57];
 const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=130, throttle=.5;
-let gate=0, mode='route', cameraMode=0, started=false, paused=false, error=false;
+let mode='intercept', cameraMode=0, started=false, paused=false, error=false;
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
 let camera, trails=[[],[]], audio;
 let phase=timePresets[2].phase, light=lightAt(phase), timeShift, periodShown=-1;
 let mouseEnabled=true, mouseAim=null;
+let mouseFiring=false;
+let arena=createArena();
+
+function createArena(){
+  return {wave:0, shield:100, drones:[], pulses:[], sparks:[], nextWaveAt:null, nextPulseAt:0, hitAt:-10, finished:false};
+}
 
 function initializeGraphics(){
   const sky=program(skyVertex,skyFragment),mesh=program(meshVertex,meshFragment);
   const screen=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  const lights=[];
+  const lights=[], droneLights=[];
   return {
     sky,mesh,screen,terrain:buffer(buildTerrain()),jet:buffer(buildJet(lights)),jetLights:buffer(lights),
-    ring:buffer(buildRing(ringRadius,3.9,rgba(0xb7f9d7))),
-    halo:buffer(buildRing(ringRadius,12,rgba(0x89efbc,.18))),
-    dormant:buffer(buildRing(ringRadius,2.8,rgba(0xe6dcc2,.42))),
+    drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
+    friendlyPulse:buffer(buildPulse(0xadffdc,4.3)),enemyPulse:buffer(buildPulse(0xff9c69,6.8)),
     exhaust:gl.createBuffer()
   };
 }
@@ -522,7 +533,7 @@ function render(axes){
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
   lens[1]=width/height<.95?.69:.57;
   lens[0]=lens[1]*width/height;
-  const {sky,screen,mesh,terrain,jet,halo,ring,dormant}=graphics;
+  const {sky,screen,mesh,terrain,jet}=graphics;
   gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
   gl.useProgram(sky.handle);
@@ -541,13 +552,23 @@ function render(axes){
     draw(jet,pos,axes);
     draw(graphics.jetLights,pos,axes,1);
   }
-  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  renderExhaust();
-  if(mode==='route'&&gate<gates.length){
-    for(let i=Math.min(gate+2,gates.length-1);i>gate;i--)draw(dormant,gates[i].p,gateAxes[i],1);
-    draw(halo,gates[gate].p,gateAxes[gate],1,.8+Math.sin(clock*2.2)*.18);
-    draw(ring,gates[gate].p,gateAxes[gate],1);
+  for(const drone of arena.drones){
+    const droneAxes=jetAxes(drone.yaw,drone.pitch,drone.bank);
+    draw(graphics.drone,drone.p,droneAxes);
+    draw(graphics.droneLights,drone.p,droneAxes,1);
   }
+  for(const pulse of arena.pulses){
+    const v=norm(pulse.v), x=norm(cross(v,[0,1,0]));
+    const pulseAxes=length(x)>.01?[x,cross(x,v),scale(v,-1)]:jetAxes(0,v[1]>0?Math.PI/2:-Math.PI/2,0);
+    draw(pulse.hostile?graphics.enemyPulse:graphics.friendlyPulse,pulse.p,pulseAxes,1);
+  }
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  for(const spark of arena.sparks){
+    const size=.38+spark.life*.65;
+    const sparkAxes=identity.map(axis=>scale(axis,size));
+    draw(spark.hostile?graphics.enemyPulse:graphics.friendlyPulse,spark.p,sparkAxes,1,spark.life);
+  }
+  renderExhaust();
   gl.depthMask(true);
 }
 function setToast(text){
@@ -576,13 +597,13 @@ function setMouseAim(aim){
     $('cursor-center').hidden=!aim;
   }
 }
+const overControls=target=>target.closest('button,.panel,.pause,.keys');
 function cursorAxis(offset){
   const amount=smooth(.08,.94,Math.abs(offset));
   return Math.sign(offset)*amount;
 }
 stage.addEventListener('pointermove',event=>{
-  const overControls=event.target.closest('button,.panel,.pause');
-  if(!mouseEnabled||!started||paused||error||overControls||(event.pointerType!=='mouse'&&event.pointerType!=='pen')){
+  if(!mouseEnabled||!started||paused||error||overControls(event.target)||(event.pointerType!=='mouse'&&event.pointerType!=='pen')){
     setMouseAim(null);
     return;
   }
@@ -592,7 +613,14 @@ stage.addEventListener('pointermove',event=>{
     cursorAxis((rect.top+rect.height*.5-event.clientY)/(rect.height*.42))
   ]);
 });
-stage.addEventListener('pointerleave',()=>setMouseAim(null));
+stage.addEventListener('pointerleave',()=>{mouseFiring=false;setMouseAim(null);});
+stage.addEventListener('pointerdown',event=>{
+  if(event.button!==0||event.pointerType==='touch'||overControls(event.target)||mode!=='intercept'||!started||paused)return;
+  mouseFiring=true;
+  firePulse();
+});
+window.addEventListener('pointerup',()=>{mouseFiring=false;});
+window.addEventListener('pointercancel',()=>{mouseFiring=false;});
 stage.addEventListener('wheel',event=>{
   if(!mouseAim||event.ctrlKey||event.deltaY===0)return;
   event.preventDefault();
@@ -605,16 +633,133 @@ function toggleMouse(){
   if(!mouseEnabled)setMouseAim(null);
   setToast(mouseEnabled?'Управление мышью включено':'Управление мышью выключено');
 }
-function checkGate(previous){
-  if(mode!=='route'||gate>=gates.length)return;
-  const {p}=gates[gate], normal=gateAxes[gate][2];
-  const before=dot(sub(previous,p),normal),after=dot(sub(pos,p),normal);
-  if(before===after||before*after>0)return;
-  const hit=blend(previous,pos,before/(before-after));
-  if(length(sub(hit,p))>ringRadius-4)return;
-  gate++;
-  setToast(gate===gates.length?'Маршрут пройден · можно лететь дальше':`Кольцо пройдено · ${gate} / ${gates.length}`);
-  chime(gate===gates.length?523.25:392);
+function clearance(point,margin){
+  let floor=24;
+  for(const island of islands)floor=Math.max(floor,islandHeight(point[0],point[2],island)+margin);
+  return floor;
+}
+function launchWave(){
+  const n=waveSizes[arena.wave], forward=[Math.sin(yaw),0,-Math.cos(yaw)], right=[Math.cos(yaw),0,Math.sin(yaw)];
+  arena.drones=Array.from({length:n},(_,i)=>{
+    const side=i-(n-1)*.5;
+    const p=add(add(pos,scale(forward,565+i*57)),scale(right,side*154));
+    p[1]=Math.max(clearance(p,95),p[1]+Math.sin(i*1.9)*64);
+    return {p,yaw:angle(yaw+Math.PI-side*.19),pitch:0,bank:0,v:[0,0,0],charge:2,phase:i*1.7,nextShotAt:clock+1.55+i*.72};
+  });
+  arena.nextWaveAt=null;
+  setToast(`Волна ${arena.wave+1} · дронов: ${n}`);
+}
+function targetInfo(){
+  const forward=scale(jetAxes(yaw,pitch,roll)[2],-1);
+  let closest=null,lock=null;
+  for(const drone of arena.drones){
+    const delta=sub(drone.p,pos),range=length(delta);
+    const aim=dot(forward,scale(delta,1/Math.max(1,range)));
+    const info={drone,range,aim};
+    if(!closest||range<closest.range)closest=info;
+    if(range<1080&&aim>.957&&(!lock||aim>lock.aim))lock=info;
+  }
+  return {closest,lock,forward};
+}
+function firePulse(){
+  if(!started||paused||mode!=='intercept'||arena.finished||clock<arena.nextPulseAt)return;
+  const {lock,forward}=targetInfo();
+  const target=lock?.drone;
+  const p=add(pos,scale(forward,19));
+  const aim=target?norm(sub(add(target.p,scale(target.v,lock.range/(pulseSpeed+85))),p)):forward;
+  arena.pulses.push({p,v:scale(aim,pulseSpeed),life:2.55,hostile:false,target});
+  arena.nextPulseAt=clock+.26;
+}
+function stepDrone(drone,dt,forward){
+  const toPilot=sub(pos,drone.p),range=length(toPilot);
+  const side=[Math.cos(drone.yaw),0,Math.sin(drone.yaw)];
+  const sway=Math.sin(clock*1.45+drone.phase);
+  const lead=add(add(toPilot,scale(forward,speed*.36)),scale(side,sway*(range<350?170:72)));
+  if(range<170)lead[1]+=140;
+  const turn=angle(Math.atan2(lead[0],-lead[2])-drone.yaw);
+  drone.yaw=angle(drone.yaw+clamp(turn,-dt*.96,dt*.96));
+  drone.bank=mix(drone.bank,-clamp(turn,-.83,.83),dt*4);
+  const climb=clamp(Math.atan2(lead[1],Math.hypot(lead[0],lead[2])),-.42,.49);
+  drone.pitch=mix(drone.pitch,climb,dt*2);
+  drone.v=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-(107+arena.wave*13));
+  drone.p=add(drone.p,scale(drone.v,dt));
+  drone.p[1]=Math.max(drone.p[1],clearance(drone.p,60));
+  if(clock<drone.nextShotAt||range<140||range>900)return;
+  const approach=scale(jetAxes(drone.yaw,drone.pitch,0)[2],-1);
+  if(dot(approach,norm(toPilot))<.67)return;
+  const aim=norm(add(toPilot,scale(forward,speed*range/390)));
+  arena.pulses.push({p:add(drone.p,scale(aim,21)),v:scale(aim,252+arena.wave*12),life:4.3,hostile:true});
+  drone.nextShotAt=clock+2.65-arena.wave*.30;
+}
+function burst(p,hostile){
+  for(let i=0;i<9;i++){
+    const a=i*TAU/9;
+    arena.sparks.push({p,v:[Math.cos(a)*62,22+Math.sin(a*3+.5)*48,Math.sin(a)*62],life:.72,hostile});
+  }
+}
+function contacts(from,to,p,radius){
+  const step=sub(to,from),offset=sub(p,from);
+  const t=clamp(dot(offset,step)/Math.max(.001,dot(step,step)),0,1);
+  return length(sub(offset,scale(step,t)))<radius;
+}
+function stepArena(dt,forward){
+  arena.sparks=arena.sparks.filter(spark=>{
+    spark.p=add(spark.p,scale(spark.v,dt));spark.life-=dt;
+    return spark.life>0;
+  });
+  if(arena.finished)return;
+  if(arena.nextWaveAt!==null&&clock>=arena.nextWaveAt){
+    arena.wave++;
+    arena.shield=Math.min(100,arena.shield+35);
+    launchWave();
+  }
+  for(const drone of arena.drones)stepDrone(drone,dt,forward);
+  if(mouseFiring||pressed('Space'))firePulse();
+  const remaining=[];
+  for(const pulse of arena.pulses){
+    const from=pulse.p;
+    if(pulse.target?.charge>0){
+      const desired=norm(sub(pulse.target.p,from));
+      pulse.v=scale(norm(blend(norm(pulse.v),desired,Math.min(1,dt*5))),pulseSpeed);
+    }
+    pulse.p=add(from,scale(pulse.v,dt));
+    pulse.life-=dt;
+    if(pulse.hostile&&contacts(from,pulse.p,pos,24)){
+      if(clock-arena.hitAt>.46){
+        arena.shield=Math.max(0,arena.shield-20);
+        arena.hitAt=clock;
+        setToast('Попадание по щиту · смени курс');
+      }
+      burst(pulse.p,true);
+      continue;
+    }
+    if(!pulse.hostile){
+      const hit=arena.drones.find(drone=>drone.charge>0&&contacts(from,pulse.p,drone.p,24));
+      if(hit){
+        hit.charge--;
+        burst(hit.p,false);
+        if(!hit.charge)chime(392);
+        continue;
+      }
+    }
+    if(pulse.life>0)remaining.push(pulse);
+  }
+  arena.pulses=remaining;
+  arena.drones=arena.drones.filter(drone=>drone.charge>0);
+  if(arena.shield===0){
+    pause(true);
+  }else if(!arena.drones.length&&arena.nextWaveAt===null){
+    arena.pulses=arena.pulses.filter(pulse=>!pulse.hostile);
+    if(arena.wave+1===waveSizes.length){
+      arena.finished=true;
+      arena.pulses=[];
+      setToast('Все три волны пройдены');
+      chime(523.25);
+    }else{
+      arena.nextWaveAt=clock+3.25;
+      setToast('Волна пройдена · щит восстановится');
+    }
+  }
 }
 function simulate(dt){
   const keyboardTurn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
@@ -637,15 +782,14 @@ function simulate(dt){
   rollDirection=aileron;pitchDirection=elevator;
   const axes=jetAxes(yaw,pitch,roll), previous=pos;
   pos=add(pos,scale(axes[2],-speed*dt));
-  let floor=24;
-  for(const island of islands)floor=Math.max(floor,islandHeight(pos[0],pos[2],island)+31);
+  const floor=clearance(pos,31);
   if(pos[1]<floor){
     if(previous[1]>=floor&&pitch<-.06)setToast('Автовыравнивание у поверхности');
     pos[1]=floor;
     if(Math.sin(pitch)<0)pitch=0;
     if(!progress.loopDone)progress.loop=0;
   }
-  checkGate(previous);
+  if(mode==='intercept')stepArena(dt,scale(axes[2],-1));
   if(clock>=trailSample){
     trailSample=clock+.046;
     for(let i=0;i<trails.length;i++){
@@ -658,9 +802,8 @@ function simulate(dt){
 }
 function drawMap(){
   const w=mapCanvas.width,h=mapCanvas.height;
-  const centerX=clamp(pos[0],-1850,1850)*.48;
-  const centerZ=mode==='route'?clamp(pos[2]-1250,-5700,-2200):pos[2]-250;
-  const unit=mode==='route'?.0275:.046;
+  const centerX=pos[0],centerZ=pos[2];
+  const unit=mode==='intercept'?.115:.046;
   const point=p=>[w*.5+(p[0]-centerX)*unit,h*.5+(p[2]-centerZ)*unit];
   map.clearRect(0,0,w,h);
   map.strokeStyle='#72918c2b';map.lineWidth=1;
@@ -682,14 +825,10 @@ function drawMap(){
     map.fillStyle='#496457';map.fill();
     map.strokeStyle='#80907b';map.stroke();
   }
-  if(mode==='route'){
-    map.strokeStyle='#aec5ad';map.setLineDash([5,6]);map.beginPath();map.moveTo(...point(spawn));
-    for(const {p} of gates)map.lineTo(...point(p));
-    map.stroke();map.setLineDash([]);
-    gates.forEach(({p},i)=>{
-      map.beginPath();map.arc(...point(p),i===gate?7:4,0,TAU);
-      map.fillStyle=i<gate?'#6c9f86':i===gate?'#d5ffe9':'#bed0c3';map.fill();
-    });
+  for(const drone of arena.drones){
+    const [x,y]=point(drone.p),px=clamp(x,8,w-8),py=clamp(y,8,h-8);
+    map.beginPath();map.moveTo(px,py-7);map.lineTo(px+7,py);map.lineTo(px,py+7);map.lineTo(px-7,py);map.closePath();
+    map.fillStyle='#f8a787';map.fill();
   }
   map.save();map.translate(...point(pos));map.rotate(yaw);
   map.beginPath();map.moveTo(0,-10);map.lineTo(7,8);map.lineTo(0,4);map.lineTo(-7,8);map.closePath();map.fillStyle='#ffe3ad';map.fill();map.restore();
@@ -699,22 +838,29 @@ function updateHud(){
   $('speed').textContent=Math.round(speed*3.6);
   $('altitude').textContent=Math.round(pos[1]);
   $('heading').textContent=String((Math.round(yaw*180/Math.PI)+360)%360).padStart(3,'0')+'°';
-  $('count').textContent=mode==='route'?`${gate} / ${gates.length}`:'свободно';
+  const intercept=mode==='intercept';
+  $('count').textContent=intercept?`Волна ${arena.wave+1} / ${waveSizes.length}`:'Свободно';
+  $('shield').hidden=!intercept;
+  $('shield-meter').value=arena.shield;
+  $('shield-value').textContent=arena.shield+'%';
+  $('damage').style.opacity=clamp(1-(clock-arena.hitAt)*2,0,1)*.65;
   $('roll-progress').textContent=progress.rollDone?'Выполнено':Math.floor(progress.roll/TAU*100)+'%';
   $('loop-progress').textContent=progress.loopDone?'Выполнено':Math.floor(progress.loop/TAU*100)+'%';
-  const active=mode==='route'&&gates[gate];
+  const {closest,lock}=targetInfo();
+  const active=lock||closest;
   const marker=$('marker');
   marker.hidden=true;
   if(active){
-    const delta=sub(active.p,camera.eye), z=dot(delta,camera.forward);
-    const range=length(sub(active.p,pos));
+    const delta=sub(active.drone.p,camera.eye), z=dot(delta,camera.forward);
+    const {range}=active;
     const label=range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range)+' м';
-    $('objective').textContent=active.name;
-    $('distance').textContent=started?'До кольца '+label:'лети к первому кольцу';
-    if(started&&range>70){
-      const x=dot(delta,camera.right)/(z*lens[0]),y=dot(delta,camera.up)/(z*lens[1]);
+    $('objective').textContent=`Дронов в воздухе: ${arena.drones.length}`;
+    $('distance').textContent=lock?'Цель захвачена · пробел или клик':'До дрона '+label;
+    if(started){
+      const depth=Math.max(z,5);
+      const x=dot(delta,camera.right)/(depth*lens[0]),y=dot(delta,camera.up)/(depth*lens[1]);
       if(z>5&&Math.abs(x)<.83&&Math.abs(y)<.77){
-        const lift=clamp(ringRadius/(z*lens[1])*.5,.035,.24);
+        const lift=clamp(30/(depth*lens[1])*.5,.029,.17);
         marker.style.left=(x*.5+.5)*100+'%';
         marker.style.top=clamp(.5-y*.5-lift,.15,.84)*100+'%';
         marker.textContent=label;
@@ -726,11 +872,12 @@ function updateHud(){
         marker.style.top=vertical?(above?'22%':'75%'):'58%';
         marker.textContent=(vertical?(above?'↑ ':'↓ '):(side<0?'← ':'→ '))+label;
       }
-      marker.hidden=false;
+      marker.classList.toggle('locked',Boolean(lock));
+      marker.hidden=paused;
     }
   }else{
-    $('objective').textContent=mode==='free'?'Свободный полёт':'Маршрут пройден';
-    $('distance').textContent=mode==='free'?'Лети куда захочешь':'Все кольца пройдены';
+    $('objective').textContent=!intercept?'Свободный полёт':arena.finished?'Архипелаг в безопасности':started?'Следующая волна':'Перехват дронов';
+    $('distance').textContent=!intercept?'Лети куда захочешь':arena.finished?'R · сыграть ещё раз':started?'Щит восстановится перед боем':'Пробел или клик · импульс';
   }
   if(clock>toastUntil)$('toast').hidden=true;
   drawMap();
@@ -820,47 +967,48 @@ function advanceTime(){
   const next=timePresets[(timePeriod(selected)+1)%timePresets.length].phase;
   timeShift={from:phase,to:phase+(1+next-phase)%1,elapsed:0};
 }
-function updateStatus(){
-  $('status').textContent=paused?'Пауза':!started?'Готов к полёту':mode==='free'?'Свободный полёт':'В полёте';
-}
 function start(){
   if(error||started)return;
   started=true;
+  if(mode==='intercept')launchWave();
   $('intro').hidden=true;$('touch').hidden=false;$('pause-button').disabled=false;
-  updateStatus();
+  stage.focus({preventScroll:true});
 }
 function pause(value){
   if(!started||error)return;
+  if(!value&&arena.shield===0)return;
   paused=value;
   $('pause').hidden=!value;$('touch').hidden=value;
+  $('pause-title').textContent=arena.shield===0?'Щит разряжен':'Полёт на паузе';
+  $('resume').hidden=arena.shield===0;
   $('pause-button').setAttribute('aria-label',value?'Продолжить полёт':'Пауза');
-  held.clear();touches.clear();setMouseAim(null);updateStatus();updateAudio(true);
-  if(value)$('resume').focus();else if($('pause').contains(document.activeElement))$('pause-button').focus();
+  held.clear();touches.clear();mouseFiring=false;setMouseAim(null);updateAudio(true);
+  if(value)$(arena.shield===0?'reset':'resume').focus();else stage.focus({preventScroll:true});
 }
 function resetFlight(full=false){
   if(full){
-    gate=0;
     Object.assign(progress,{roll:0,loop:0,rollDone:false,loopDone:false});
     $('toast').hidden=true;
   }
-  if(!full&&mode==='route'&&gate<gates.length){
-    const {p}=gates[gate],back=gateAxes[gate][2];
-    pos=add(p,scale(back,670));
-    yaw=Math.atan2(-back[0],back[2]);
-    pitch=Math.asin(-back[1]);
-  }else{
-    pos=spawn.slice();yaw=0;pitch=0;
-  }
+  pos=spawn.slice();yaw=0;pitch=0;
   roll=0;throttle=.5;speed=130;trails=[[],[]];
+  arena=createArena();
+  if(mode==='intercept'&&started)launchWave();
+  mouseFiring=false;
   setMouseAim(null);
   view(jetAxes(yaw,pitch,roll),0,true);
 }
 function setMode(value){
+  if(mode===value)return;
   mode=value;
-  $('route').setAttribute('aria-pressed',mode==='route');
+  $('intercept').setAttribute('aria-pressed',mode==='intercept');
   $('free').setAttribute('aria-pressed',mode==='free');
-  if(started&&mode==='route'&&gate<gates.length)resetFlight();
-  updateStatus();
+  $('touch-pulse').hidden=mode!=='intercept';
+  arena=createArena();
+  mouseFiring=false;
+  $('toast').hidden=true;
+  if(started&&mode==='intercept')launchWave();
+  if(started)stage.focus({preventScroll:true});
 }
 function changeCamera(){
   cameraMode=(cameraMode+1)%3;
@@ -871,27 +1019,31 @@ const flightKeys=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft',
 window.addEventListener('keydown',event=>{
   if(event.metaKey||event.altKey||(event.ctrlKey&&!['ControlLeft','ControlRight'].includes(event.code)&&!started))return;
   if(event.code==='Tab')return;
-  if(flightKeys.has(event.code)&&started&&!paused){
+  const pulseKey=event.code==='Space'&&mode==='intercept'&&!document.activeElement?.closest('button,summary');
+  if((flightKeys.has(event.code)||pulseKey)&&started&&!paused){
     event.preventDefault();
     held.add(event.code);
+    if(pulseKey)firePulse();
   }
   if(event.repeat)return;
   switch(event.code){
     case 'KeyC': if(!error&&!event.ctrlKey)changeCamera();break;
     case 'KeyM': if(!error&&!event.ctrlKey)toggleMouse();break;
+    case 'KeyF': if(!event.ctrlKey)toggleFullscreen();break;
     case 'KeyP': if(!event.ctrlKey)pause(!paused);break;
     case 'Escape': if(!document.fullscreenElement)pause(!paused);break;
-    case 'KeyR': if(started&&!paused&&!event.ctrlKey)resetFlight();break;
+    case 'KeyR': if(started&&(!paused||arena.shield===0)&&!event.ctrlKey){resetFlight();pause(false);}break;
   }
 });
 window.addEventListener('keyup',event=>held.delete(event.code));
-window.addEventListener('blur',()=>{held.clear();touches.clear();setMouseAim(null);});
+window.addEventListener('blur',()=>{held.clear();touches.clear();mouseFiring=false;setMouseAim(null);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)pause(true);});
 for(const button of $('touch').querySelectorAll('[data-key]')){
   button.addEventListener('pointerdown',event=>{
     if(paused)return;
     event.preventDefault();button.setPointerCapture(event.pointerId);
     touches.set(event.pointerId,button.dataset.key);
+    if(button.dataset.key==='Space')firePulse();
   });
   for(const type of ['pointerup','pointercancel','lostpointercapture']){
     button.addEventListener(type,event=>touches.delete(event.pointerId));
@@ -905,16 +1057,26 @@ $('view').addEventListener('click',changeCamera);
 $('pause-button').addEventListener('click',()=>pause(!paused));
 $('resume').addEventListener('click',()=>pause(false));
 $('reset').addEventListener('click',()=>{resetFlight(true);pause(false);});
-$('route').addEventListener('click',()=>{if(mode!=='route')setMode('route');});
+$('intercept').addEventListener('click',()=>setMode('intercept'));
 $('free').addEventListener('click',()=>setMode('free'));
-if(!$('stage').requestFullscreen)$('full').hidden=true;
-$('full').addEventListener('click',async()=>{
+if(!stage.requestFullscreen||document.fullscreenEnabled===false)$('full').hidden=true;
+async function toggleFullscreen(){
+  if($('full').hidden)return;
   try{
-    if(document.fullscreenElement)await document.exitFullscreen();
-    else await $('stage').requestFullscreen();
+    if(document.fullscreenElement===stage)await document.exitFullscreen();
+    else await stage.requestFullscreen();
   }catch{setToast('Полноэкранный режим недоступен');}
+}
+$('full').addEventListener('click',toggleFullscreen);
+document.addEventListener('fullscreenchange',()=>{
+  const full=document.fullscreenElement===stage;
+  const label=full?'Выйти из полноэкранного режима':'Полный экран';
+  $('full').setAttribute('aria-pressed',full);
+  $('full').setAttribute('aria-label',label);
+  $('full').title=label+' (F)';
+  $('full-icon').setAttribute('d',full?'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5':'M9 4H4v5m11-5h5v5m-5 11h5v-5m-11 5H4v-5');
+  setMouseAim(null);
 });
-document.addEventListener('fullscreenchange',()=>$('full').setAttribute('aria-pressed',Boolean(document.fullscreenElement)));
 
 function showError(message){
   error=true;
@@ -927,7 +1089,6 @@ function showError(message){
   $('mouse').disabled=true;
   setMouseAim(null);
   $('intro').querySelector('p').textContent=message;
-  $('status').textContent='3D недоступно';
 }
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();
