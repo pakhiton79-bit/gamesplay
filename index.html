@@ -56,6 +56,10 @@
 .stage.deploying :is(.objective,.stunts,.shield,.combat-row,.telemetry,.compass,.intro,.controls,.observer-caption,.status,.touch,.toast){display:none!important}
 #deployment-tools p{font-size:13px;line-height:1.4;color:#cfddd6;margin:8px 0}.deployment-buttons{display:flex;flex-wrap:wrap;gap:7px}.stage.deploying #count{color:#ffd296}
 @media(max-width:700px){.actions{flex-wrap:wrap;justify-content:flex-end}.top .brand{display:none}.stage.deploying .panel{top:62px}}
+.stage.deploying{background:#0b1921}.stage.deploying .panel{display:grid;grid-template-columns:minmax(0,1fr) 292px;grid-template-rows:32px minmax(0,1fr);gap:14px 22px;width:calc(100% - 40px);max-width:1540px;top:74px;bottom:20px;padding:20px;overflow:hidden;background:#10212bf5;border-color:#63867a80;box-shadow:0 20px 80px #0007}
+.stage.deploying .maphead{grid-column:1/-1;align-items:center}.stage.deploying .map{grid-column:1;grid-row:2;width:100%;height:100%;min-height:0;aspect-ratio:auto;margin:0;background:#102e3d;touch-action:none;border-color:#537d82}
+#deployment-tools{grid-column:2;grid-row:2;overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:12px}#deployment-tools h2{font:normal 32px Georgia,serif;letter-spacing:-.035em;margin:0}#deployment-tools p{margin:0;color:#c3d4d2;font-size:13px;line-height:1.5}.deployment-step{font-size:10px;letter-spacing:.13em;color:#a2d8c5}.deployment-toolset{display:grid;gap:6px}.deployment-toolset .mode{justify-content:flex-start}.deployment-buttons{gap:6px}.deployment-buttons .mode{font-size:12px;padding:0 9px}.deployment-squad{display:grid;gap:7px;padding-top:14px;border-top:1px solid #66877e55}.deployment-squad small{color:#a9c6c1}.deployment-launch{display:grid;gap:8px;margin-top:auto;padding-top:8px}.deployment-launch .primary{width:100%}#deployment-status{min-height:38px;color:#f1d8a9!important}.deployment-legend{display:grid;gap:3px;font-size:11px!important}.deployment-legend span:first-child{color:#adecc9}.deployment-legend span:nth-child(2){color:#ff9b8a}.stage.deploying .map.pan-tool{cursor:grab}.stage.deploying .map.dragging{cursor:grabbing}.stage.deploying .top .actions>:not(#sound):not(#full){display:none}
+@media(max-width:760px){.stage.deploying .panel{top:58px;bottom:8px;width:calc(100% - 16px);padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}.stage.deploying .map{flex:0 0 46dvh;min-height:250px;order:1}.stage.deploying .maphead{order:0}#deployment-tools{order:2;overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:10px}#deployment-tools>:is(h2,p,.deployment-step,.deployment-launch){grid-column:1/-1}.deployment-toolset{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}.deployment-toolset .mode{font-size:11px;padding:0 7px}.deployment-squad{padding-top:0;border:0}.deployment-launch{position:sticky;bottom:0;background:#10212bf5;padding:10px 0 0}.deployment-legend{display:none!important}}
 </style>
 </head>
 <body>
@@ -90,10 +94,18 @@
         <div class="maphead"><button class="map-toggle" id="map-toggle" type="button" aria-pressed="false" title="Радар / архипелаг (G)">Радар</button><span id="count">Волна 1 / 3</span></div>
         <canvas id="map" class="map" width="440" height="226" aria-label="Карта, сверху север"></canvas>
         <div id="deployment-tools" hidden>
-          <strong>Расстановка ПВО</strong><p>Клик по суше — поставить. По красной установке — убрать. Колесо — приблизить участок под курсором. До 24 батарей. Применение начнёт новый бой.</p>
-          <div class="deployment-buttons"><button class="mode" id="squad-size" type="button">Истребители: 3</button><button class="mode" id="deployment-overview" type="button">Вся карта</button><button class="mode" id="sam-clear" type="button">Убрать все ПВО</button><button class="mode" id="sam-default" type="button">Исходные позиции</button></div>
-          <p id="deployment-status" role="status"></p>
-          <div class="deployment-buttons"><button class="primary" id="deployment-apply" type="button">Применить сценарий</button><button class="mode" id="deployment-cancel" type="button">Отмена</button></div>
+          <span class="deployment-step">ШАГ 1 / 2 · ПОДГОТОВКА МИРА</span>
+          <h2>Расставь ПВО</h2><p>Создай поле боя, затем запусти наблюдение. Сохранённые позиции уже на карте.</p>
+          <div class="deployment-toolset" aria-label="Инструменты расстановки">
+            <button class="mode" id="deploy-place" type="button" aria-pressed="true">＋ Поставить</button><button class="mode" id="deploy-pan" type="button" aria-pressed="false">✥ Двигать карту</button><button class="mode" id="deploy-delete" type="button" aria-pressed="false">− Удалить</button>
+          </div>
+          <p>Перетаскивай установки мышью. Колесо приближает карту под курсором, правая кнопка перемещает её.</p>
+          <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
+          <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
+          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 3,6 км.</p>
+          <div class="deployment-squad"><small>Авиагруппа</small><button class="mode" id="squad-size" type="button">Истребители: 3</button></div>
+          <p id="deployment-status" role="status" aria-live="polite"></p>
+          <div class="deployment-launch"><button class="primary" id="deployment-apply" type="button">Начать наблюдение →</button><button class="mode" id="deployment-cancel" type="button">Назад</button></div>
         </div>
         <div class="shield" id="shield"><label for="shield-meter">Щит</label><meter id="shield-meter" min="0" max="100" low="30" high="65" optimum="100" value="100">100</meter><span id="shield-value">100%</span></div>
         <div class="combat-row" id="combat-row"><span id="cannon">Пушка готова</span><span id="missile-count">Ракеты ×4</span><span id="decoy-count">ЛТЦ ∞</span></div>
@@ -917,6 +929,7 @@ const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=cruiseSpeed, throttle=.5, airDistance=0;
 let wideMap=false,lastCoastEye=null;
 let squadSize=3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=3,deploymentWasPaused=false,deploymentWasWide=false;
+let deploymentTool='place',deploymentSelection=-1,deploymentHover=null,deploymentPointer=null,deploymentHistory=[];
 let deploymentZoom=1,deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
 let waterTraffic=[];
 const makeFleet=()=>boatRoutes.map(()=>({hull:8,sinking:null}));
@@ -978,6 +991,7 @@ function applyBatteryPositions(positions){
  indexGroundUnits();groundState=makeGroundState();
 }
 function updateDeploymentStatus(message=''){
+ $('deploy-undo').disabled=!deploymentHistory.length;
  $('deployment-status').textContent=message||('ПВО: '+deploymentDraft.length+' / 24 · Истребители: '+draftSquadSize);
  $('squad-size').textContent='Истребители: '+draftSquadSize;
 }
@@ -985,6 +999,8 @@ function openDeployment(){
  if(impact||error){setToast('Дождись окончания повтора');return;}
  if(deploymentOpen)return;
  deploymentOpen=true;deploymentWasPaused=paused;deploymentWasWide=wideMap;
+ deploymentSelection=-1;deploymentHover=null;deploymentPointer=null;deploymentHistory=[];setDeploymentTool('place');
+ $('deployment-apply').textContent=mode==='observe'?'Начать наблюдение →':'Начать новый бой →';
  deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
  paused=true;held.clear();touches.clear();mouseFiring=false;setMouseAim(null);updateAudio(true);
  deploymentDraft=groundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);
@@ -1000,23 +1016,53 @@ function closeDeployment(apply){
   squadSize=draftSquadSize;applyBatteryPositions(deploymentDraft);
   try{window.localStorage?.setItem('lyra-scenario',JSON.stringify({positions:deploymentDraft,squadSize}));}catch{}
  }
- deploymentOpen=false;wideMap=deploymentWasWide;
+ deploymentOpen=false;wideMap=deploymentWasWide;deploymentPointer=null;deploymentHover=null;
  $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';$('map-toggle').setAttribute('aria-pressed',wideMap);
  stage.classList.toggle('deploying',false);stage.classList.toggle('map-wide',wideMap);
  $('deployment-tools').hidden=true;syncInstruments();
- if(apply){resetFlight(true);paused=false;if(!started)start();pause(false);}
+ if(apply){resetFlight(true);paused=false;if(!started)start(true);pause(false);}
  else {paused=deploymentWasPaused;if(started)pause(paused);}
  drawMap();stage.focus({preventScroll:true});
 }
-function editDeployment(px,py){
+function deploymentPoint(px,py){
  const {w,h,centerX,centerZ,unit}=mapProjection();
- const x=centerX+(px-.5)*w/unit,z=centerZ+(py-.5)*h/unit;
- const nearest=deploymentDraft.findIndex(p=>Math.hypot(p[0]-x,p[1]-z)<9/unit);
- if(nearest>=0){deploymentDraft.splice(nearest,1);updateDeploymentStatus();drawMap();return;}
- if(deploymentDraft.length>=24){updateDeploymentStatus('Максимум 24 батареи');return;}
- if(!batterySite(x,z)){updateDeploymentStatus('Нужен ровный участок суши вдали от построек');return;}
- if(deploymentDraft.some(p=>Math.hypot(p[0]-x,p[1]-z)<60)){updateDeploymentStatus('Слишком близко к другой батарее');return;}
- deploymentDraft.push([x,z]);updateDeploymentStatus();drawMap();
+ return [centerX+(px-.5)*w/unit,centerZ+(py-.5)*h/unit];
+}
+function deploymentHit(px,py){
+ const p=deploymentPoint(px,py),{unit}=mapProjection();
+ let index=-1,best=13/unit;
+ deploymentDraft.forEach((site,i)=>{const d=Math.hypot(site[0]-p[0],site[1]-p[1]);if(d<best){best=d;index=i;}});
+ return index;
+}
+function deploymentValid(p,ignore=-1){return Boolean(batterySite(p[0],p[1]))&&!deploymentDraft.some((q,i)=>i!==ignore&&Math.hypot(q[0]-p[0],q[1]-p[1])<60);}
+function rememberDeployment(){deploymentHistory.push(deploymentDraft.map(p=>p.slice()));if(deploymentHistory.length>40)deploymentHistory.shift();}
+function undoDeployment(){if(!deploymentHistory.length)return;deploymentDraft=deploymentHistory.pop();deploymentSelection=-1;updateDeploymentStatus();drawMap();}
+function setDeploymentTool(tool){
+ deploymentTool=tool;deploymentHover=null;
+ for(const name of ['place','pan','delete'])$('deploy-'+name).setAttribute('aria-pressed',name===tool);
+ mapCanvas.classList.toggle('pan-tool',tool==='pan');
+}
+function editDeployment(px,py){
+ const p=deploymentPoint(px,py),index=deploymentHit(px,py);
+ if(deploymentTool==='pan')return;
+ if(deploymentTool==='delete'){
+  if(index<0){updateDeploymentStatus('Нажми на установку, которую нужно убрать');return;}
+  rememberDeployment();deploymentDraft.splice(index,1);deploymentSelection=-1;
+ }else{
+  if(index>=0){deploymentSelection=index;updateDeploymentStatus('ПВО №'+(index+1)+' · перетащи, чтобы переместить');drawMap();return;}
+  if(deploymentDraft.length>=24){updateDeploymentStatus('Максимум 24 батареи. Удали лишнюю установку.');return;}
+  if(!deploymentValid(p)){updateDeploymentStatus('Выбери ровную сушу, вдали от зданий и других ПВО');return;}
+  rememberDeployment();deploymentDraft.push(p);deploymentSelection=deploymentDraft.length-1;
+ }
+ updateDeploymentStatus();drawMap();
+}
+function panDeployment(dx,dy){
+ const {w,h,unit}=mapProjection();
+ deploymentCenter=[clamp(deploymentCenter[0]-dx*w/unit,world.west,world.east),clamp(deploymentCenter[1]-dy*h/unit,world.north,world.south)];
+}
+function moveDeployment(index,p){
+ if(index<0||index>=deploymentDraft.length||!deploymentValid(p,index)){updateDeploymentStatus('Нельзя поставить здесь. Установка осталась на прежнем месте.');return false;}
+ rememberDeployment();deploymentDraft[index]=p.slice();deploymentSelection=index;updateDeploymentStatus();return true;
 }
 function zoomDeployment(px,py,direction){
  const before=mapProjection(),next=clamp(deploymentZoom*(direction<0?1.5:1/1.5),1,12);
@@ -2655,6 +2701,9 @@ function jumpFreeCamera(px,py){
   freeCamera.p=[x,Math.max(460,surfaceHeight([x,0,z])+125,freeCamera.p?.[1]??0),z];
 }
 function drawMap(){
+  const targetWidth=deploymentOpen?Math.max(1,Math.round(mapCanvas.clientWidth)):440;
+  const targetHeight=deploymentOpen?Math.max(1,Math.round(mapCanvas.clientHeight)):226;
+  if(mapCanvas.width!==targetWidth||mapCanvas.height!==targetHeight){mapCanvas.width=targetWidth;mapCanvas.height=targetHeight;}
   const {w,h,centerX,centerZ,unit}=mapProjection();
   const point=p=>[w*.5+(p[0]-centerX)*unit,h*.5+(p[2]-centerZ)*unit];
   map.clearRect(0,0,w,h);
@@ -2666,12 +2715,18 @@ function drawMap(){
   for(let y=((h*.5-centerZ*unit)%interval+interval)%interval;y<h;y+=interval){
     map.beginPath();map.moveTo(0,y);map.lineTo(w,y);map.stroke();
   }
-  for(const [x,z,rx,rz,,profile] of islands){
+  for(const island of islands){
+    const [x,z,rx,rz,,profile]=island;
     const [px,py]=point([x,0,z]);
     if(px<-rx*unit*1.2||px>w+rx*unit*1.2||py<-rz*unit*1.2||py>h+rz*unit*1.2)continue;
     map.beginPath();
     for(let i=0;i<=42;i++){
-      const a=i*TAU/42, irregular=1+.10*Math.sin(a*4)+.08*Math.cos(a*7);
+      const a=i*TAU/42;
+      let irregular=1+.10*Math.sin(a*4)+.08*Math.cos(a*7);
+      if(deploymentOpen){
+        irregular=1.15;
+        while(irregular>.05&&islandHeight(x+Math.cos(a)*rx*irregular,z+Math.sin(a)*rz*irregular,island)<1)irregular-=.025;
+      }
       const vx=px+Math.cos(a)*rx*unit*irregular,vy=py+Math.sin(a)*rz*unit*irregular;
       if(i===0)map.moveTo(vx,vy);else map.lineTo(vx,vy);
     }
@@ -2711,10 +2766,30 @@ function drawMap(){
     const size=unit.battery?4:2;
     map.fillRect(x-size*.5,y-size*.5,size,size);
   }
-  if(deploymentOpen)for(const p of deploymentDraft){
-    const [x,y]=point([p[0],0,p[1]]);map.strokeStyle='#eaa58070';map.lineWidth=1;
-    map.beginPath();map.arc(x,y,3600*unit,0,TAU);map.stroke();
-    map.fillStyle='#ff9a7a';map.fillRect(x-4,y-4,8,8);
+  if(deploymentOpen){
+    deploymentDraft.forEach((p,i)=>{
+      const [x,y]=point([p[0],0,p[1]]);if(x<-3600*unit||x>w+3600*unit||y<-3600*unit||y>h+3600*unit)return;
+      const selected=i===deploymentSelection;
+      map.strokeStyle=selected?'#ffd18ba0':'#f5b18b37';map.lineWidth=selected?2:1;
+      map.beginPath();map.arc(x,y,3600*unit,0,TAU);map.stroke();
+      map.fillStyle=selected?'#ffe2a0':'#ff947c';map.strokeStyle='#273b40';map.lineWidth=2;
+      map.beginPath();map.arc(x,y,selected?10:8,0,TAU);map.fill();map.stroke();
+      map.font='bold 10px system-ui';map.fillStyle='#13252e';map.textAlign='center';map.fillText(String(i+1),x,y+3);map.textAlign='start';
+    });
+    if(deploymentHover&&deploymentTool==='place'){
+      const p=deploymentPoint(deploymentHover[0],deploymentHover[1]),[x,y]=point([p[0],0,p[1]]);
+      const moving=deploymentPointer?.kind==='move'?deploymentPointer.index:-1;
+      const existing=deploymentHit(...deploymentHover);
+      if(moving>=0||existing<0){
+        const valid=deploymentValid(p,moving)&&deploymentDraft.length<(moving>=0?25:24);
+        map.strokeStyle=valid?'#a9f5c9':'#ff998e';map.fillStyle=valid?'#a9f5c933':'#ff998e33';map.lineWidth=2;
+        map.beginPath();map.arc(x,y,10,0,TAU);map.fill();map.stroke();
+        map.lineWidth=1;map.beginPath();map.arc(x,y,3600*unit,0,TAU);map.stroke();
+      }
+    }
+    const meters=2000/deploymentZoom,bar=meters*unit;
+    map.strokeStyle='#badbd9';map.lineWidth=2;map.beginPath();map.moveTo(18,h-20);map.lineTo(18+bar,h-20);map.stroke();
+    map.fillStyle='#badbd9';map.font='12px system-ui';map.fillText(Math.round(meters)+' м',18,h-29);
   }
   for(const fighter of arena.fighters){
     if(fighter.hp<=0)continue;
@@ -2993,8 +3068,9 @@ function advanceTime(){
   const next=timePresets[(timePeriod(selected)+1)%timePresets.length].phase;
   timeShift={from:phase,to:phase+(1+next-phase)%1,elapsed:0};
 }
-function start(){
+function start(prepared=false){
   if(error||started||deploymentOpen)return;
+  if(mode==='observe'&&prepared!==true){openDeployment();return;}
   started=true;
   if(combatMode())launchWave();
   spawnSquadron();
@@ -3053,7 +3129,8 @@ function respawnObserver(){
   setToast('Новый самолёт · бой продолжается');
 }
 function setMode(value){
-  if(mode===value)return;
+  if(mode===value){if(value==='observe'&&!started)openDeployment();return;}
+  if(deploymentOpen)closeDeployment(false);
   const wasCombat=combatMode();
   mode=value;
   syncInstruments();
@@ -3070,6 +3147,7 @@ function setMode(value){
   held.clear();touches.clear();setMouseAim(null);
   if(mode==='observe'&&!started){start();return;}
   if(impact){resetFlight();pause(false);return;}
+  if(mode==='observe'){openDeployment();return;}
   if(!wasCombat||!combatMode()){arena=createArena();if(started)spawnSquadron();}
   arena.autoFire=false;
   mouseFiring=false;
@@ -3091,9 +3169,14 @@ const flightKeys=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft',
 const freeKeys=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown']);
 const isSpace=event=>event.code==='Space'||event.key===' ';
 window.addEventListener('keydown',event=>{
-  if(event.metaKey||event.altKey||(event.ctrlKey&&!['ControlLeft','ControlRight'].includes(event.code)&&!started))return;
+  if(event.metaKey||event.altKey||(event.ctrlKey&&!['ControlLeft','ControlRight'].includes(event.code)&&!started&&!deploymentOpen))return;
   if(event.code==='Tab')return;
-  if(deploymentOpen){if(event.code==='Escape')closeDeployment(false);return;}
+  if(deploymentOpen){
+    if(event.code==='Escape')closeDeployment(false);
+    else if(event.ctrlKey&&event.code==='KeyZ'){event.preventDefault();undoDeployment();}
+    else if(event.code==='Delete'&&deploymentSelection>=0){event.preventDefault();rememberDeployment();deploymentDraft.splice(deploymentSelection,1);deploymentSelection=-1;updateDeploymentStatus();drawMap();}
+    return;
+  }
   if(inFreeCamera()&&freeKeys.has(event.code)&&!event.ctrlKey){
     event.preventDefault();
     held.add(event.code);
@@ -3153,9 +3236,13 @@ for(const button of $('touch').querySelectorAll('[data-key]')){
 $('scenario').addEventListener('click',openDeployment);
 $('deployment-apply').addEventListener('click',()=>closeDeployment(true));
 $('deployment-cancel').addEventListener('click',()=>closeDeployment(false));
+for(const tool of ['place','pan','delete'])$('deploy-'+tool).addEventListener('click',()=>{setDeploymentTool(tool);drawMap();});
+$('deploy-undo').addEventListener('click',undoDeployment);
+$('deployment-minus').addEventListener('click',()=>zoomDeployment(.5,.5,1));
+$('deployment-plus').addEventListener('click',()=>zoomDeployment(.5,.5,-1));
 $('deployment-overview').addEventListener('click',()=>{deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];drawMap();});
-$('sam-clear').addEventListener('click',()=>{deploymentDraft=[];updateDeploymentStatus();drawMap();});
-$('sam-default').addEventListener('click',()=>{deploymentDraft=defaultGroundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);updateDeploymentStatus();drawMap();});
+$('sam-clear').addEventListener('click',()=>{rememberDeployment();deploymentDraft=[];deploymentSelection=-1;updateDeploymentStatus();drawMap();});
+$('sam-default').addEventListener('click',()=>{rememberDeployment();deploymentSelection=-1;deploymentDraft=defaultGroundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);updateDeploymentStatus();drawMap();});
 $('squad-size').addEventListener('click',()=>{const sizes=[1,3,5,8];draftSquadSize=sizes[(sizes.indexOf(draftSquadSize)+1)%sizes.length];updateDeploymentStatus();});
 $('start').addEventListener('click',start);
 $('time').addEventListener('click',advanceTime);
@@ -3163,12 +3250,43 @@ $('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
 $('map-toggle').addEventListener('click',toggleMap);
 mapCanvas.addEventListener('click',event=>{
-  if(deploymentOpen){const r=mapCanvas.getBoundingClientRect();editDeployment((event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height);return;}
+  if(deploymentOpen)return;
   if(!wideMap||!inFreeCamera())return;
   const rect=mapCanvas.getBoundingClientRect();
   jumpFreeCamera((event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height);
   stage.focus({preventScroll:true});
 });
+function deploymentPointerPosition(event){const r=mapCanvas.getBoundingClientRect();return [(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height];}
+mapCanvas.addEventListener('pointerdown',event=>{
+ if(!deploymentOpen||![0,2].includes(event.button))return;
+ event.preventDefault();event.stopPropagation();mapCanvas.setPointerCapture?.(event.pointerId);
+ const p=deploymentPointerPosition(event),index=deploymentHit(...p);
+ const kind=event.button===2||deploymentTool==='pan'?'pan':deploymentTool==='place'&&index>=0?'move':'click';
+ deploymentPointer={id:event.pointerId,last:p,start:p,kind,index,moved:false};
+ if(kind==='move')deploymentSelection=index;
+ mapCanvas.classList.toggle('dragging',kind!=='click');drawMap();
+});
+mapCanvas.addEventListener('pointermove',event=>{
+ if(!deploymentOpen)return;
+ const p=deploymentPointerPosition(event),pointer=deploymentPointer;deploymentHover=p;
+ if(pointer?.id===event.pointerId){
+  const r=mapCanvas.getBoundingClientRect();
+  if(Math.hypot((p[0]-pointer.start[0])*r.width,(p[1]-pointer.start[1])*r.height)>4)pointer.moved=true;
+  if(pointer.kind==='pan')panDeployment(p[0]-pointer.last[0],p[1]-pointer.last[1]);
+  pointer.last=p;
+ }
+ drawMap();
+});
+mapCanvas.addEventListener('pointerup',event=>{
+ const pointer=deploymentPointer;if(!deploymentOpen||pointer?.id!==event.pointerId)return;
+ const p=deploymentPointerPosition(event);
+ if(pointer.kind==='move'&&pointer.moved)moveDeployment(pointer.index,deploymentPoint(...p));
+ else if(pointer.kind!=='pan')editDeployment(...p);
+ deploymentPointer=null;mapCanvas.classList.toggle('dragging',false);drawMap();
+});
+mapCanvas.addEventListener('pointercancel',()=>{deploymentPointer=null;mapCanvas.classList.toggle('dragging',false);drawMap();});
+mapCanvas.addEventListener('pointerleave',()=>{if(!deploymentPointer){deploymentHover=null;if(deploymentOpen)drawMap();}});
+mapCanvas.addEventListener('contextmenu',event=>{if(deploymentOpen)event.preventDefault();});
 mapCanvas.addEventListener('wheel',event=>{
   if(!deploymentOpen)return;
   event.preventDefault();event.stopPropagation();const r=mapCanvas.getBoundingClientRect();
@@ -3239,6 +3357,7 @@ if(gl){
   try{
     graphics=initializeGraphics();
     restoreScenario();
+    if(mode==='observe')openDeployment();
     let previous=performance.now(),hudTime=-Infinity,mapTime=-Infinity;
     const frame=now=>{
       if(error)return;
