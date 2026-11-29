@@ -60,6 +60,8 @@
 .stage.deploying .maphead{grid-column:1/-1;align-items:center}.stage.deploying .map{grid-column:1;grid-row:2;width:100%;height:100%;min-height:0;aspect-ratio:auto;margin:0;background:#102e3d;touch-action:none;border-color:#537d82}
 #deployment-tools{grid-column:2;grid-row:2;overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:12px}#deployment-tools h2{font:normal 32px Georgia,serif;letter-spacing:-.035em;margin:0}#deployment-tools p{margin:0;color:#c3d4d2;font-size:13px;line-height:1.5}.deployment-step{font-size:10px;letter-spacing:.13em;color:#a2d8c5}.deployment-toolset{display:grid;gap:6px}.deployment-toolset .mode{justify-content:flex-start}.deployment-buttons{gap:6px}.deployment-buttons .mode{font-size:12px;padding:0 9px}.deployment-squad{display:grid;gap:7px;padding-top:14px;border-top:1px solid #66877e55}.deployment-squad small{color:#a9c6c1}.deployment-launch{display:grid;gap:8px;margin-top:auto;padding-top:8px}.deployment-launch .primary{width:100%}#deployment-status{min-height:38px;color:#f1d8a9!important}.deployment-legend{display:grid;gap:3px;font-size:11px!important}.deployment-legend span:first-child{color:#adecc9}.deployment-legend span:nth-child(2){color:#ff9b8a}.stage.deploying .map.pan-tool{cursor:grab}.stage.deploying .map.dragging{cursor:grabbing}.stage.deploying .top .actions>:not(#sound):not(#full){display:none}
 @media(max-width:760px){.stage.deploying .panel{top:58px;bottom:8px;width:calc(100% - 16px);padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}.stage.deploying .map{flex:0 0 46dvh;min-height:250px;order:1}.stage.deploying .maphead{order:0}#deployment-tools{order:2;overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:10px}#deployment-tools>:is(h2,p,.deployment-step,.deployment-launch){grid-column:1/-1}.deployment-toolset{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}.deployment-toolset .mode{font-size:11px;padding:0 7px}.deployment-squad{padding-top:0;border:0}.deployment-launch{position:sticky;bottom:0;background:#10212bf5;padding:10px 0 0}.deployment-legend{display:none!important}}
+.battle-settings h3{margin:0;font-size:17px;font-weight:600}.battle-settings label{display:grid;gap:5px;font-size:12px;color:#c8dcd6}.battle-settings select{width:100%;min-height:37px;border:1px solid #66877e88;border-radius:7px;padding:7px 9px;background:#18333d;color:#edf6ee;font:inherit;font-size:13px;cursor:pointer}.battle-settings select:focus-visible{outline:2px solid #c4edda;outline-offset:2px}#battle-summary{font-size:11px!important;color:#a9c6bf!important;line-height:1.5!important}.battle-settings{gap:11px}
+@media(max-width:760px){.battle-settings{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:12px}.battle-settings>:is(h3,p,.deployment-buttons){grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -103,7 +105,15 @@
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
           <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 3,6 км.</p>
-          <div class="deployment-squad"><small>Авиагруппа</small><button class="mode" id="squad-size" type="button">Истребители: 3</button></div>
+          <div class="deployment-squad battle-settings"><h3>Настройки боя</h3>
+            <label for="squad-size">Свои истребители<select id="squad-size"><option value="1">1 · только игрок</option><option value="2">2 · двойка</option><option value="3" selected>3 самолёта</option><option value="4">4 самолёта</option><option value="5">5 самолётов</option><option value="6">6 самолётов</option><option value="8">8 самолётов</option></select></label>
+            <label for="battle-formation">Построение<select id="battle-formation"><option value="pair">Ведомый с игроком</option><option value="pairs">Вся группа по парам</option><option value="independent">Все самостоятельно</option></select></label>
+            <label for="battle-spacing">Интервал в паре<select id="battle-spacing"><option value="70">Плотный · 70 м</option><option value="130" selected>Обычный · 130 м</option><option value="220">Свободный · 220 м</option></select></label>
+            <label for="battle-role">Приоритет союзников<select id="battle-role"><option value="mixed">Смешанные цели</option><option value="air">Прикрытие от авиации</option><option value="ground">Удары по земле и флоту</option></select></label>
+            <label for="battle-air">Вражеская авиация<select id="battle-air"><option value="low">Мало · 1 / 2 / 3</option><option value="standard" selected>Обычно · 2 / 3 / 4</option><option value="high">Много · 4 / 5 / 6</option></select></label>
+            <label for="battle-sam">Активность ПВО<select id="battle-sam"><option value="low">Редкие пуски</option><option value="standard" selected>Обычные пуски</option><option value="high">Частые пуски</option></select></label>
+            <p id="battle-summary"></p><div class="deployment-buttons"><button class="mode" id="battle-calm" type="button">Спокойный бой</button><button class="mode" id="battle-normal" type="button">Обычный</button><button class="mode" id="battle-intense" type="button">Интенсивный</button></div>
+          </div>
           <p id="deployment-status" role="status" aria-live="polite"></p>
           <div class="deployment-launch"><button class="primary" id="deployment-apply" type="button">Начать наблюдение →</button><button class="mode" id="deployment-cancel" type="button">Назад</button></div>
         </div>
@@ -928,6 +938,9 @@ const lens=[1,.57];
 const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=cruiseSpeed, throttle=.5, airDistance=0;
 let wideMap=false,lastCoastEye=null;
+const defaultBattleSettings={formation:'pair',spacing:130,role:'mixed',air:'standard',sam:'standard'};
+let battleSettings={...defaultBattleSettings},draftBattleSettings={...defaultBattleSettings};
+const allowedSquadSizes=[1,2,3,4,5,6,8];
 let squadSize=3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=3,deploymentWasPaused=false,deploymentWasWide=false;
 let deploymentTool='place',deploymentSelection=-1,deploymentHover=null,deploymentPointer=null,deploymentHistory=[];
 let deploymentZoom=1,deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
@@ -983,9 +996,10 @@ function batterySite(x,z){
 function applyBatteryPositions(positions){
  const structures=defaultGroundUnits.filter(unit=>!unit.battery).map(unit=>({...unit,p:unit.p.slice()}));
  for(const point of positions.slice(0,24)){
-   const site=batterySite(point[0],point[1]);
+   const original=defaultGroundUnits.find(unit=>unit.battery&&Math.hypot(unit.p[0]-point[0],unit.p[2]-point[1])<.1);
+   const site=original?{p:original.p.slice(),base:original.base}:batterySite(point[0],point[1]);
    if(!site||structures.some(unit=>unit.battery&&length(sub(unit.p,site.p))<42))continue;
-   structures.push({...site,width:16,depth:18,height:9,battery:true,variant:0,town:'Развёрнутая ПВО',heading:0});
+   structures.push({...site,width:original?.width??16,depth:original?.depth??18,height:9,battery:true,variant:0,town:original?.town??'Развёрнутая ПВО',heading:original?.heading??0});
  }
  groundUnits.splice(0,groundUnits.length,...structures.map((unit,id)=>({...unit,id})));
  indexGroundUnits();groundState=makeGroundState();
@@ -993,7 +1007,12 @@ function applyBatteryPositions(positions){
 function updateDeploymentStatus(message=''){
  $('deploy-undo').disabled=!deploymentHistory.length;
  $('deployment-status').textContent=message||('ПВО: '+deploymentDraft.length+' / 24 · Истребители: '+draftSquadSize);
- $('squad-size').textContent='Истребители: '+draftSquadSize;
+ $('squad-size').value=String(draftSquadSize);
+ for(const key of ['formation','spacing','role','air','sam'])$('battle-'+key).value=String(draftBattleSettings[key]);
+ $('battle-spacing').disabled=draftBattleSettings.formation==='independent'||draftSquadSize===1;
+ const nearby=draftSquadSize>1&&draftBattleSettings.formation!=='independent'?1:0;
+ $('battle-summary').textContent=draftSquadSize===1?'Один самолёт под твоим управлением или на автопилоте.':
+  nearby?'Один ведомый прикрывает игрока. '+(draftBattleSettings.formation==='pairs'?'Остальные распределяются по парам.':'Остальные действуют самостоятельно.')+' При угрозе ведомый уклоняется и возвращается в строй.':'Все союзники выбирают цели самостоятельно.';
 }
 function openDeployment(){
  if(impact||error){setToast('Дождись окончания повтора');return;}
@@ -1004,7 +1023,7 @@ function openDeployment(){
  deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
  paused=true;held.clear();touches.clear();mouseFiring=false;setMouseAim(null);updateAudio(true);
  deploymentDraft=groundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);
- draftSquadSize=squadSize;wideMap=true;syncInstruments();
+ draftSquadSize=squadSize;draftBattleSettings={...battleSettings};wideMap=true;syncInstruments();
  $('map-toggle').textContent='Архипелаг';$('map-toggle').setAttribute('aria-pressed',true);
  stage.classList.toggle('map-wide',true);stage.classList.toggle('deploying',true);
  $('pause').hidden=true;$('deployment-tools').hidden=false;
@@ -1013,8 +1032,8 @@ function openDeployment(){
 function closeDeployment(apply){
  if(!deploymentOpen)return;
  if(apply){
-  squadSize=draftSquadSize;applyBatteryPositions(deploymentDraft);
-  try{window.localStorage?.setItem('lyra-scenario',JSON.stringify({positions:deploymentDraft,squadSize}));}catch{}
+  squadSize=draftSquadSize;battleSettings=normalizeBattleSettings(draftBattleSettings);applyBattleSettings();applyBatteryPositions(deploymentDraft);
+  try{window.localStorage?.setItem('lyra-scenario',JSON.stringify({positions:deploymentDraft,squadSize,battleSettings}));}catch{}
  }
  deploymentOpen=false;wideMap=deploymentWasWide;deploymentPointer=null;deploymentHover=null;
  $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';$('map-toggle').setAttribute('aria-pressed',wideMap);
@@ -1073,11 +1092,20 @@ function zoomDeployment(px,py,direction){
  if(next===1)deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
  drawMap();
 }
+function normalizeBattleSettings(value){
+ const v=value&&typeof value==='object'?value:{};
+ return {formation:['pair','pairs','independent'].includes(v.formation)?v.formation:'pair',
+ spacing:[70,130,220].includes(Number(v.spacing))?Number(v.spacing):130,
+ role:['mixed','air','ground'].includes(v.role)?v.role:'mixed',
+ air:['low','standard','high'].includes(v.air)?v.air:'standard',sam:['low','standard','high'].includes(v.sam)?v.sam:'standard'};
+}
+function applyBattleSettings(){waveSizes.splice(0,waveSizes.length,...({low:[1,2,3],standard:[2,3,4],high:[4,5,6]}[battleSettings.air]));}
+function samTempo(){return {low:{cap:2,global:8,local:16},standard:{cap:3,global:5.3,local:11},high:{cap:4,global:4,local:8}}[battleSettings.sam];}
 function restoreScenario(){
  try{
   const saved=JSON.parse(window.localStorage?.getItem('lyra-scenario')??'null');
-  if(saved&&[1,3,5,8].includes(saved.squadSize)&&Array.isArray(saved.positions)&&saved.positions.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))){
-   squadSize=saved.squadSize;applyBatteryPositions(saved.positions);
+  if(saved&&allowedSquadSizes.includes(saved.squadSize)&&Array.isArray(saved.positions)&&saved.positions.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))){
+   squadSize=saved.squadSize;battleSettings=normalizeBattleSettings(saved.battleSettings);applyBattleSettings();applyBatteryPositions(saved.positions);
   }
  }catch{}
 }
@@ -1254,9 +1282,10 @@ function viewObserver(axes,dt){
     }
     const shot=directorShot;
     const target=shot.target?.fighter?.hp>0?shot.target.fighter.p:shot.target?.drone?.charge>0?shot.target.drone.p:shot.target?liveSurface(shot.target)?.p:null;
-    const subject=shot.jet?pos:shot.rocket?.p??target??shot.p;
+    const pair=shot.jet?formationFrame():shot.target?.fighter?formationFrame(shot.target.fighter):null;
+    const subject=pair?.p??(shot.jet?pos:shot.rocket?.p??target??shot.p);
     const age=clock-(shot.at??clock);
-    const radius=shot.radius??(shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.fighter?100:shot.target?.drone?110:shot.target?.asset?230:180);
+    const radius=shot.radius??(pair?Math.max(135,pair.span*1.7):shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.fighter?100:shot.target?.drone?110:shot.target?.asset?230:180);
     const a=(shot.jet?yaw:shot.style*1.7)+age*.045;
     const height=shot.style===3?radius*.95:radius*.30;
     eye=add(subject,[Math.cos(a)*radius,height,Math.sin(a)*radius]);
@@ -2063,7 +2092,7 @@ function objectivesLeft(){
     ground:groundState.filter(state=>state.hp>0).length+portState.filter(state=>state.hp>0).length};
 }
 function targetName(target){
-  return (target?.fighter?'Союзный истребитель '+(target.fighter.id+2):null)??target?.asset?.name??(target?.unit?(target.unit.battery?'Батарея ПВО':target.unit.town+' · здание'):target?.boat?'Катер':target?.drone?'Дрон':'Цель');
+  return (target?.fighter?(formationLeader(target.fighter)?'Ведомый ':'Союзный истребитель ')+(target.fighter.id+2):null)??target?.asset?.name??(target?.unit?(target.unit.battery?'Батарея ПВО':target.unit.town+' · здание'):target?.boat?'Катер':target?.drone?'Дрон':'Цель');
 }
 let displayedTarget=null;
 function targetInfo(selected=null){
@@ -2128,6 +2157,30 @@ function droneThreat(drone){
   });
 }
 
+function formationLeader(fighter){
+ if(battleSettings.formation==='independent')return null;
+ if(fighter.id!==0&&(battleSettings.formation!=='pairs'||fighter.id%2!==0))return null;
+ const lead=fighter.id===0?null:arena.fighters[fighter.id-1];
+ if(lead?.hp>0)return {p:lead.p,v:lead.v,yaw:lead.yaw,pitch:lead.pitch,aircraft:lead};
+ return {p:pos,v:scale(jetAxes(yaw,pitch,0)[2],-speed),yaw,pitch,aircraft:null};
+}
+function formationSlot(fighter,leader){
+ return add(leader.p,localVector([battleSettings.spacing,battleSettings.spacing*.12,battleSettings.spacing*.75],jetAxes(leader.yaw,leader.pitch,0)));
+}
+function formationFrame(actor=null){
+ const leader=actor?formationLeader(actor):null;
+ const companion=leader?actor:arena.fighters.find(f=>f.hp>0&&formationLeader(f)?.aircraft===actor);
+ if(!companion)return null;
+ const first=leader?.p??actor?.p??pos,span=length(sub(first,companion.p));
+ return span<900?{p:blend(first,companion.p,.5),span}:null;
+}
+function alignSquadron(){
+ for(const fighter of arena.fighters){
+  const leader=formationLeader(fighter);if(!leader)continue;
+  fighter.p=formationSlot(fighter,leader);fighter.p[1]=Math.max(fighter.p[1],clearance(fighter.p,75));
+  fighter.previous=fighter.p.slice();fighter.v=leader.v.slice();fighter.yaw=leader.yaw;fighter.pitch=leader.pitch;fighter.bank=0;
+ }
+}
 function spawnSquadron(){
  arena.fighters=Array.from({length:Math.max(0,squadSize-1)},(_,id)=>{
   const a=id*2.39996, p=add(spawn,[Math.cos(a)*(650+id*210),180+id*75,Math.sin(a)*(650+id*210)]);
@@ -2135,6 +2188,7 @@ function spawnSquadron(){
   return {id,p,previous:p.slice(),v:[0,0,-210],yaw:id*.3,pitch:0,bank:0,hp:100,deadAt:null,
    target:null,nextTargetAt:0,nextShotAt:clock+3+id*1.8,nextRoundAt:0,nextFlareAt:0,trails:[[],[]],sampleAt:0};
  });
+ alignSquadron();
 }
 function nearestAircraft(point){
  let target=null,distance=length(sub(pos,point));
@@ -2165,10 +2219,13 @@ function stepFighters(dt){
    }
    continue;
   }
+  const leader=formationLeader(fighter);
   if(clock>=fighter.nextTargetAt||!fighter.target){
    const air=arena.drones.filter(drone=>drone.charge>0).map(drone=>({drone,p:drone.p,velocity:drone.v}));
    const sites=surfaceTargets().filter(site=>!site.unit||site.unit.battery);
-   const choices=combatMode()?(fighter.id%3===1&&sites.length?sites:air.length?air:surfaceTargets()):[];
+   const ground=surfaceTargets();
+   let choices=combatMode()?(battleSettings.role==='ground'?(ground.length?ground:air):battleSettings.role==='air'?(air.length?air:ground):fighter.id%3===1&&sites.length?sites:air.length?air:ground):[];
+   if(leader)choices=choices.filter(target=>length(sub(target.p,leader.p))<2800);
    choices.sort((a,b)=>length(sub(a.p,fighter.p))-length(sub(b.p,fighter.p)));
    fighter.target=choices.length?choices[fighter.id%Math.min(3,choices.length)]:null;
    fighter.nextTargetAt=clock+1.4;
@@ -2177,21 +2234,30 @@ function stepFighters(dt){
   if(target?.drone){target=target.drone.charge>0?{...target,p:target.drone.p,velocity:target.drone.v}:null;}
   else if(target)target=liveSurface(target);
   const patrol=add(pos,[Math.cos(clock*.02+fighter.id*2)*1200,220+fighter.id*60,Math.sin(clock*.02+fighter.id*2)*1200]);
-  const delta=sub(target?.p??patrol,fighter.p),range=length(delta);
+  let delta=sub(target?.p??patrol,fighter.p);
+  const range=length(delta);
   const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<1150);
   if(threat)fighterFlares(fighter);
+  const following=Boolean(leader&&!threat);
+  let formationPace=212;
+  if(following){
+    const slot=formationSlot(fighter,leader),error=sub(slot,fighter.p);
+    const desired=add(leader.v,scale(error,.92));
+    delta=desired;formationPace=clamp(length(desired),85,length(error)>1500?365:335);
+    if(length(sub(fighter.p,leader.p))<35){delta=add(delta,scale(norm(sub(fighter.p,leader.p)),180));delta[1]+=50;}
+  }
   let course=Math.atan2(delta[0],-delta[2]),climb=clamp(Math.atan2(delta[1],Math.hypot(delta[0],delta[2])),-.35,.42);
-  if(range<620||threat){course=fighter.yaw+(fighter.id%2?1:-1)*1.12;climb=Math.max(climb,.20);}
+  if((!following&&range<620)||threat){course=fighter.yaw+(fighter.id%2?1:-1)*1.12;climb=Math.max(climb,.20);}
   const nose=scale(jetAxes(fighter.yaw,fighter.pitch,0)[2],-1);
   const terrainPitch=Math.max(...[140,360,700,1100].map(d=>Math.atan2(clearance(add(fighter.p,scale(nose,d)),140)-fighter.p[1],d)));
   climb=Math.max(climb,clamp(terrainPitch,-.4,.55));
-  let turn=clamp(angle(course-fighter.yaw)*1.7,-.76,.76);
+  let turn=clamp(angle(course-fighter.yaw)*(following?3.6:1.7),following?-1.55:-.76,following?1.55:.76);
   for(const other of arena.fighters){if(other===fighter||other.hp<=0)continue;
-   const apart=sub(fighter.p,other.p);if(length(apart)<190)turn+=clamp(angle(Math.atan2(apart[0],-apart[2])-fighter.yaw),-.45,.45);
+   const apart=sub(fighter.p,other.p);if(length(apart)<(following?48:190))turn+=clamp(angle(Math.atan2(apart[0],-apart[2])-fighter.yaw),-.45,.45);
   }
   fighter.yaw=angle(fighter.yaw+turn*dt);fighter.bank=mix(fighter.bank,-turn*.9,1-Math.exp(-dt*4));
   fighter.pitch=mix(fighter.pitch,climb,1-Math.exp(-dt*3));
-  const pace=threat?284:range>2500?258:212;
+  const pace=following?formationPace:threat?284:range>2500?258:212;
   fighter.v=scale(jetAxes(fighter.yaw,fighter.pitch,0)[2],-pace);
   fighter.previous=fighter.p;fighter.p=add(fighter.p,scale(fighter.v,dt));
   const collision=surfaceCollision(fighter.previous,fighter.p,jetAxes(fighter.yaw,fighter.pitch,fighter.bank));
@@ -2300,7 +2366,8 @@ function launchMissile(p,forward,source='drone',targetFighter=null){
   chime(233);
 }
 function stepGroundDefense(){
-  if(clock<arena.nextGroundAt||arena.missiles.filter(item=>item.hostile).length>=3)return;
+  const tempo=samTempo();
+  if(clock<arena.nextGroundAt||arena.missiles.filter(item=>item.hostile).length>=tempo.cap)return;
   for(const unit of groundUnits){
     const state=groundState[unit.id];
     if(!unit.battery||state.hp<=0||clock<state.armedAt)continue;
@@ -2313,8 +2380,8 @@ function stepGroundDefense(){
     if(!ready)continue;
     const direction=norm(add(norm(delta),[0,.27,0]));
     launchMissile(p,direction,'ground',targetFighter);
-    state.armedAt=clock+11;
-    arena.nextGroundAt=clock+5.3;
+    state.armedAt=clock+tempo.local;
+    arena.nextGroundAt=clock+tempo.global;
     setToast('Пуск ракеты с земли');
     return;
   }
@@ -2794,6 +2861,8 @@ function drawMap(){
   for(const fighter of arena.fighters){
     if(fighter.hp<=0)continue;
     const [x,y]=point(fighter.p);if(x<5||x>w-5||y<5||y>h-5)continue;
+    const leader=formationLeader(fighter);
+    if(leader){const [lx,ly]=point(leader.p);map.strokeStyle='#9ce6ff55';map.lineWidth=1;map.beginPath();map.moveTo(x,y);map.lineTo(clamp(lx,5,w-5),clamp(ly,5,h-5));map.stroke();}
     map.save();map.translate(x,y);map.rotate(fighter.yaw);map.fillStyle='#9ce6ff';
     map.beginPath();map.moveTo(0,-6);map.lineTo(4,5);map.lineTo(0,2);map.lineTo(-4,5);map.closePath();map.fill();map.restore();
   }
@@ -3243,7 +3312,13 @@ $('deployment-plus').addEventListener('click',()=>zoomDeployment(.5,.5,-1));
 $('deployment-overview').addEventListener('click',()=>{deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];drawMap();});
 $('sam-clear').addEventListener('click',()=>{rememberDeployment();deploymentDraft=[];deploymentSelection=-1;updateDeploymentStatus();drawMap();});
 $('sam-default').addEventListener('click',()=>{rememberDeployment();deploymentSelection=-1;deploymentDraft=defaultGroundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);updateDeploymentStatus();drawMap();});
-$('squad-size').addEventListener('click',()=>{const sizes=[1,3,5,8];draftSquadSize=sizes[(sizes.indexOf(draftSquadSize)+1)%sizes.length];updateDeploymentStatus();});
+$('squad-size').addEventListener('change',()=>{const value=Number($('squad-size').value);if(allowedSquadSizes.includes(value))draftSquadSize=value;updateDeploymentStatus();});
+for(const key of ['formation','spacing','role','air','sam'])$('battle-'+key).addEventListener('change',()=>{
+ draftBattleSettings=normalizeBattleSettings({...draftBattleSettings,[key]:$('battle-'+key).value});updateDeploymentStatus();
+});
+for(const [id,tempo] of [['calm','low'],['normal','standard'],['intense','high']])$('battle-'+id).addEventListener('click',()=>{
+ draftBattleSettings={...draftBattleSettings,air:tempo,sam:tempo};updateDeploymentStatus();
+});
 $('start').addEventListener('click',start);
 $('time').addEventListener('click',advanceTime);
 $('mouse').addEventListener('click',toggleMouse);
