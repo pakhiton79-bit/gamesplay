@@ -216,8 +216,8 @@ const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2200;
 const roundSpeed=1220;
 const cannonRange=8000,cannonLockCos=Math.cos(Math.PI/60);
 const cannonLife=(cannonRange+300)/roundSpeed;
-const friendlyMissileRange=3500,friendlyMissileSpeed=1050,friendlyMissileLife=8;
-const friendlyMissileTurnRate=1.65,friendlyMissileOffAxis=70*Math.PI/180,missileAcquireAngle=45*Math.PI/180;
+const friendlyMissileRange=3500,friendlyMissileSpeed=1200,friendlyMissileLife=8;
+const friendlyMissileTurnRate=2.3,friendlyMissileOffAxis=85*Math.PI/180,missileAcquireAngle=45*Math.PI/180;
 const droneBreakRange=1210;
 const droneRejoinRange=1900;
 const cruiseSpeed=176;
@@ -725,6 +725,13 @@ const boatRoutes=[
   {x:4930,z:1810,rx:530,rz:557,rate:.017,phase:.6},
   {x:1990,z:-11480,rx:540,rz:365,rate:.020,phase:3.5}
 ];
+// Offshore patrols are checked around their entire route to keep vessels off land.
+for(const [x,z]of [[-10100,5300],[-7300,5400],[-4800,6000],[-4600,-1500],[-10300,-4200],[-4100,-8100],[-1800,-9500],[1800,-10000],[4200,6000],[7600,5400],[10300,3800],[10800,-12800],...Array.from({length:144},(_,i)=>[world.west+650+(i%12)*1800,world.north+650+Math.floor(i/12)*1700])]){
+ if(boatRoutes.length>=18)break;
+ if(boatRoutes.some(r=>Math.hypot(x-r.x,z-r.z)<1200))continue;
+ const route={x,z,rx:240,rz:330,rate:.016,phase:boatRoutes.length*2.39996};
+ if(Array.from({length:32},(_,i)=>terrainAt(x+Math.cos(i*TAU/32)*route.rx,z+Math.sin(i*TAU/32)*route.rz)).every(h=>h===0))boatRoutes.push(route);
+}
 const flocks=[
   [-410,110,-250,196,107,.34],[462,80,-886,235,142,.28],
   [360,74,-2090,198,156,.31],[-4230,116,2620,310,256,.22],
@@ -2619,11 +2626,11 @@ function assignMissileTarget(missile,target){
  missile.hadLock=Boolean(target);
 }
 function launchFriendlyMissile(p,forward,target,shooterId=null){
- const missile={p:p.slice(),v:scale(norm(forward),520),life:friendlyMissileLife,nextTrailAt:clock,trail:[],hostile:false,guided:true,
+ const missile={p:p.slice(),v:scale(norm(forward),650),life:friendlyMissileLife,nextTrailAt:clock,trail:[],hostile:false,guided:true,
   launchDirection:norm(forward),maxTurnRate:friendlyMissileTurnRate,maxOffAxis:friendlyMissileOffAxis,launchedAt:clock,guidanceLost:false,shooterId};
  assignMissileTarget(missile,target);
  missile.allowAcquire=shooterId!==null;
- if(target&&Math.random()<.12)missile.seekerFaultAt=clock+.45+Math.random()*.85;
+ if(target&&Math.random()<.08)missile.seekerFaultAt=clock+.45+Math.random()*.85;
  arena.missiles.push(missile);return missile;
 }
 function fireCannon(){
@@ -3199,14 +3206,15 @@ function stepMissiles(dt,previous){
       }
     }
     recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
-    const velocity=missile.guided?Math.min(friendlyMissileSpeed,length(missile.v)+dt*260):sam?Math.min(720,length(missile.v)+dt*155):length(missile.v);
+    const velocity=missile.guided?Math.min(friendlyMissileSpeed,length(missile.v)+dt*420):sam?Math.min(720,length(missile.v)+dt*155):length(missile.v);
     if(missile.guided){
       const targetVelocity=missile.intercept?.v??missile.drone?.v??vehicle?.velocity??boat?.velocity??[0,0,0];
       if(missile.hadLock&&(!target||dot(norm(sub(target,before)),missile.launchDirection)<Math.cos(missile.maxOffAxis)))missile.guidanceLost=true;
       if(missile.seekerFaultAt!=null&&clock>=missile.seekerFaultAt&&!missile.guidanceLost){
         missile.guidanceLost=true;const side=directionAxes(heading)[0];missile.faultCourse=norm(add(heading,scale(side,.19)));missile.seekerFaultAt=null;
       }
-      want=target&&!missile.guidanceLost?leadDirection(before,target,targetVelocity,velocity):(missile.faultCourse??heading);
+      const interceptionSpeed=target&&length(sub(target,before))>300?Math.min(friendlyMissileSpeed,velocity+350):velocity;
+      want=target&&!missile.guidanceLost?leadDirection(before,target,targetVelocity,interceptionSpeed):(missile.faultCourse??heading);
       want=turnDirection(missile.launchDirection,want,missile.maxOffAxis);
       const turned=turnDirection(heading,want,missile.maxTurnRate*dt);
       missile.v=scale(turnDirection(missile.launchDirection,turned,missile.maxOffAxis),velocity);
