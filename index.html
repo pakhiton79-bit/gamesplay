@@ -136,6 +136,7 @@
         <div class="combat-row" id="combat-row"><span id="cannon">Пушка готова</span><span id="missile-count">Ракеты ×4</span><span id="decoy-count">ЛТЦ ∞</span><span id="wingman-status" hidden></span><span id="missile-lock"></span></div>
         <div class="combat-row" id="objective-count"></div>
         <div class="combat-row" id="allies-count" hidden></div>
+        <div class="combat-row" id="observed-health" hidden></div>
         <div class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><strong id="objective">Перехват дронов</strong><small id="distance">Пробел или клик · пушка</small></div></div>
         <div class="stunts"><div class="stunt"><span>Бочка</span><span id="roll-progress">0%</span></div><div class="stunt"><span>Мёртвая петля</span><span id="loop-progress">0%</span></div></div>
       </aside>
@@ -1530,7 +1531,11 @@ function viewFreeCamera(dt){
 }
 function viewObserver(axes,dt){
   let eye,look,cut=false;
-  if(observerCamera===0){
+  const loss=arena.observerLoss;
+  if(loss&&clock-loss.at<3){
+    const t=clock-loss.at,point=add(add(loss.p,scale(loss.v,t*.60)),[0,-t*t*11,0]);point[1]=Math.max(point[1],surfaceHeight(point)+3);
+    eye=add(point,[Math.cos(loss.yaw)*85,32,Math.sin(loss.yaw)*85]);look=point;cut=true;
+  }else if(observerCamera===0){
     const a=yaw+orbit.yaw,r=orbit.distance;
     eye=add(pos,[Math.sin(a)*Math.cos(orbit.pitch)*r,Math.sin(orbit.pitch)*r,-Math.cos(a)*Math.cos(orbit.pitch)*r]);
     look=pos;
@@ -2743,6 +2748,7 @@ function nearestAircraft(point){
  return target;
 }
 function addAircraftWreck(p,v,axes,enemy=false){
+ if(mode==='observe'&&enemy&&(directorShot?.target?.drone?.p===p||observedTarget?.drone?.p===p))observedAircraftLoss(p,v,Math.atan2(v[0],-v[2]));
  arena.wrecks.push({p:p.slice(),v:v.slice(),axes:axes.map(a=>a.slice()),at:clock,enemy});if(arena.wrecks.length>12)arena.wrecks.shift();
 }
 function refillWingman(){
@@ -2754,26 +2760,32 @@ function refillWingman(){
  }
  arena.needsWingman=false;if(candidates.length)setToast('Другой самолёт занимает место ведомого');
 }
+function observedAircraftLoss(p,v,heading){
+ arena.observerLoss={p:p.slice(),v:v.slice(),yaw:heading,at:clock};
+}
 function transferPlayerControl(kind='missile',contactPoint=pos){
  const deadP=pos.slice(),deadV=scale(jetAxes(yaw,pitch,roll)[2],-speed);
+ if(mode==='observe'&&(observerCamera===0||directorShot?.jet||!directorShot))observedAircraftLoss(deadP,deadV,yaw);
  addAircraftWreck(deadP,deadV,jetAxes(yaw,pitch,roll));addSurfaceHit({p:contactPoint.slice(),kind:kind==='water'?'water':kind==='ground'?'ground':'air'},true);
  const next=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,deadP))-length(sub(b.p,deadP)))[0];
  arena.missiles.forEach(m=>{if(m.hostile&&(m.targetFighter??null)===null)m.life=0;});
  if(next){
   pos=next.p.slice();yaw=next.yaw;pitch=next.pitch;roll=next.bank;speed=length(next.v);throttle=clamp((speed-92)/202,0,1);arena.shield=next.hp;
   arena.missiles.forEach(m=>{if(m.targetFighter===next)m.targetFighter=null;});
+  if(observedTarget?.fighter===next)observedTarget=null;
   next.hp=0;next.deadAt=clock;next.transferred=true;next.trails=[[],[]];
  }else{arena.shield=0;}
  arena.controlEpoch++;arena.needsWingman=true;arena.heat=0;arena.jammed=false;arena.playerMissiles=4;arena.hitAt=clock;
  arena.samEscapeSource=null;arena.samEscapeMissile=null;arena.autoFire=false;arena.queuedShotUntil=-1;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;arena.playerTarget=null;arena.autoTarget=null;
  impact=null;paused=false;observerDelay=0;missileCamera=null;directorShot=null;camera=null;trails=[[],[]];
  held.clear();touches.clear();mouseFiring=false;setMouseAim(null);$('pause').hidden=true;stage.classList.toggle('impact-active',false);
- if(next)setToast('Управление передано союзному самолёту');else{pause(true);$('pause-title').textContent='Авиагруппа потеряна';setToast('Живых союзных самолётов больше нет');}
+ if(next)setToast('Самолёт погиб · управление передано другому союзнику');else{pause(true);$('pause-title').textContent='Авиагруппа потеряна';setToast('Живых союзных самолётов больше нет');}
 }
 function damageFighter(fighter,damage){
  if(fighter.hp<=0)return;
  fighter.hp=Math.max(0,fighter.hp-damage);
  if(!fighter.hp){
+  if(mode==='observe'&&(observedTarget?.fighter===fighter||directorShot?.target?.fighter===fighter))observedAircraftLoss(fighter.p,fighter.v,fighter.yaw);
   addAircraftWreck(fighter.p,fighter.v,jetAxes(fighter.yaw,fighter.pitch,fighter.bank));arena.needsWingman ||= fighter.id===0;
   fighter.deadAt=clock;fighter.deathP=fighter.p.slice();fighter.deathV=fighter.v.slice();
   addSurfaceHit({p:fighter.p.slice(),kind:'air'},true);burst(fighter.p,true);
@@ -3235,7 +3247,7 @@ function advanceImpact(dt){
   }
 }
 function damagePlayer(amount,message,projectile,kind){
-  if(impact||clock-arena.hitAt<.30)return;
+  if(impact||arena.shield<=0||mode!=='observe'&&clock-arena.hitAt<.30)return;
   const attacker=attackerSource(projectile);if(attacker){arena.lastAttacker=attacker;arena.lastAttackAt=clock;}
   arena.shield=Math.max(0,arena.shield-amount);
   arena.hitAt=clock;
@@ -3544,10 +3556,10 @@ function stepArena(dt,forward,previous){
     arena.playerMissiles++;
     arena.nextResupplyAt=clock+(arena.airCleared?3:6);
   }
-  if(intercept&&arena.airCleared&&clock-arena.hitAt>8)arena.shield=Math.min(100,arena.shield+dt*6);
+  if(mode!=='observe'&&intercept&&arena.airCleared&&clock-arena.hitAt>8)arena.shield=Math.min(100,arena.shield+dt*6);
   if(intercept&&arena.nextWaveAt!==null&&clock>=arena.nextWaveAt){
     arena.wave++;
-    arena.shield=Math.min(100,arena.shield+22);
+    if(mode!=='observe')arena.shield=Math.min(100,arena.shield+22);
     arena.playerMissiles=Math.min(4,arena.playerMissiles+2);
     launchWave();
   }
@@ -3888,8 +3900,13 @@ function updateHud(){
   const alliesAlive=arena.fighters.filter(f=>f.hp>0).length,teamAlive=alliesAlive+(arena.shield>0?1:0);
   $('allies-count').hidden=!observing||!started;
   markerText($('allies-count'),`Союзники: ${alliesAlive} · Свои самолёты: ${teamAlive} / ${squadSize}`);
+  $('observed-health').hidden=!observing||!started;
+  const subject=observerCamera===1&&!directorShot?.jet?(directorShot?.target??observedTarget):null;
+  const watched=subject?.fighter,watchedDrone=subject?.drone;
+  markerText($('observed-health'),arena.observerLoss&&clock-arena.observerLoss.at<3?'Наблюдаемый самолёт: уничтожен':watched?'Наблюдаемый союзник: '+watched.hp+'%':watchedDrone?'Прочность дрона: '+watchedDrone.charge+'':'Самолёт под управлением: '+arena.shield+'%');
   $('observer-caption').hidden=(!observing&&!missileCamera)||paused;
-  if(missileCamera)markerText($('observer-caption'),'Камера ракеты · J — вернуться');
+  if(observing&&arena.observerLoss&&clock-arena.observerLoss.at<3)markerText($('observer-caption'),'Самолёт погиб · наблюдение за обломками');
+  else if(missileCamera)markerText($('observer-caption'),'Камера ракеты · J — вернуться');
   else if(observing)markerText($('observer-caption'),inFreeCamera()?
     'Свободная · ЛКМ — обзор · ПКМ — перемещение · колесо — вперёд/назад · Shift — быстрее':
     (observerCamera===1?'Режиссёр · T — цель · H — приборы':
@@ -4393,9 +4410,7 @@ if(gl){
         updateAudio();
       }
       if(mode==='observe'&&started&&!deploymentOpen){
-        if(paused&&impact)observerDelay+=elapsed;
-        if(observerDelay>=3)respawnObserver();
-        else if(!paused&&!impact&&arena.finished&&clock>=arena.autoRestartAt){
+        if(!paused&&!impact&&arena.finished&&clock>=arena.autoRestartAt){
           resetFlight(true);
           pause(false);
         }
