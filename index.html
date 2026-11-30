@@ -3047,7 +3047,7 @@ function launchPlayerMissile(preferred){
   if(!arena.playerMissiles){setToast('Ракеты закончились');return;}
   const {lock:visibleLock,forward,aimed}=targetInfo();
   const lock=findPlayerMissileTarget(preferred??visibleLock??aimed);
-  if(!lock){setToast('Нет захвата · наведи прицел на цель до 3,5 км');return;}
+  if(!lock&&mode==='observe')return;
   if(lock)rememberPlayerTarget(lock);
   const axes=jetAxes(yaw,pitch,roll),side=arena.playerMissiles%2?1:-1;
   const p=add(pos,localVector([side*3.9,-.65,.4],axes));
@@ -3731,7 +3731,7 @@ function updateHud(){
   $('cannon').textContent=arena.jammed?'Пушка остывает':arena.heat>.10?'Нагрев '+Math.round(arena.heat*100)+'%':'Пушка готова';
   $('missile-count').textContent='Ракеты ×'+arena.playerMissiles;
   const missileLock=started?findPlayerMissileTarget(arena.playerTarget):null;
-  $('missile-lock').textContent=missileLock?'Ракета: захват '+formatTargetRange(missileLock.range):'Ракета: цель в центре прицела · до 3,5 км';
+  $('missile-lock').textContent=missileLock?'Ракета: захват '+formatTargetRange(missileLock.range):'Без захвата · V — пуск прямо · захват до 3,5 км';
   const escort=arena.fighters.find(f=>f.id===0&&battleSettings.formation!=='independent');
   $('wingman-status').hidden=!escort;
   if(escort)$('wingman-status').textContent='Ведомый: '+(escort.hp<=0?'потерян':({defend:'прикрывает / перехватывает',support:'атакует твою цель',attack:'атакует',regroup:'возвращается',evade:'уклоняется',formation:'в строю'}[escort.task]??'в строю'))+' · Свои: '+(arena.fighters.filter(f=>f.hp>0).length+(arena.shield>0?1:0))+'/'+squadSize;
