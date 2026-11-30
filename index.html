@@ -29,6 +29,7 @@
 .controls .mode[aria-pressed=true]{background:#233832}.intro{bottom:72px}.toast{bottom:73px}.objective-icon{color:#ffc69b;border-color:#ab7b69}
 .shield{display:flex;align-items:center;gap:7px;min-height:22px;color:#e7dccc;font-size:13px}.shield meter{width:100%;accent-color:var(--mint)}.shield meter::-webkit-meter-optimum-value{background:#a5decc}.shield meter::-webkit-meter-suboptimum-value,.shield meter::-webkit-meter-even-less-good-value{background:#ff906d}
 .marker{border-color:#ffb681bd;background:#4c251fd9;color:#ffe4c7}.marker.locked{border-color:#c8f6df;background:#143d33;color:#d6ffe6}.damage{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 12vw #e05935;opacity:0}.cursor-center{z-index:1}.touch{bottom:70px}
+.marker.missile-ready,.marker.locked.missile-ready{border-color:#9effd0;background:#123a30;color:#d9ffeb;box-shadow:0 0 10px #73ffc94d}
 .flow{pointer-events:none;z-index:1}.combat-row{display:flex;justify-content:space-between;gap:6px;color:#e7dccc;font-size:12px;margin:5px 0}.threat{position:absolute;left:50%;top:25%;transform:translateX(-50%);padding:6px 10px;border:1px solid #ffb293;border-radius:7px;background:#572321eb;color:#ffe7d3;font-weight:700;font-size:13px;white-space:nowrap}.marker.locked{border-color:#f4d494;background:#372b1ce8;color:#fff0ce}
 .missile-marker{position:absolute;z-index:1;display:flex;align-items:center;gap:8px;transform:translate(-50%,-50%);padding:3px 6px;background:#351913ed;border:1px solid #ffac81;border-radius:4px;color:#ffefda;font-size:12px;font-weight:650;white-space:nowrap;text-shadow:0 1px 3px #29110d}.missile-marker::before{content:"";width:6px;height:6px;border:1px solid #ffaf7f;transform:rotate(45deg)}
 .flare-reflection{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 0% 88%,#ffb35f82 0%,transparent 23%),radial-gradient(ellipse at 100% 88%,#ffb35f82 0%,transparent 23%);pointer-events:none}
@@ -213,7 +214,7 @@ const waveSizes=[8,12,16];
 const samRange=3000,maxBatteries=96;
 const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2200;
 const roundSpeed=1220;
-const cannonRange=7000;
+const cannonRange=8000,cannonLockCos=Math.cos(Math.PI/60);
 const cannonLife=(cannonRange+300)/roundSpeed;
 const friendlyMissileRange=3500,friendlyMissileSpeed=1050,friendlyMissileLife=8;
 const friendlyMissileTurnRate=1.65,friendlyMissileOffAxis=70*Math.PI/180,missileAcquireAngle=45*Math.PI/180;
@@ -2514,6 +2515,7 @@ function targetName(target){
   return (target?.vehicle?(target.vehicle.kind==='fuel'?'Топливозаправщик':'Транспорт'):null)??(target?.fighter?(formationLeader(target.fighter)?'Ведомый ':'Союзный истребитель ')+(target.fighter.id+2):null)??target?.asset?.name??(target?.unit?(target.unit.battery?(target.unit.defense==='gun'?'Зенитная пушка':'Батарея ПВО'):target.unit.powerStation?'Электростанция · '+target.unit.town:target.unit.town+' · здание'):target?.boat?'Катер':target?.drone?'Дрон':'Цель');
 }
 let displayedTarget=null;
+function reticleAim(point){const manual=mode!=='observe'&&camera&&!missileCamera;return dot(manual?camera.forward:scale(jetAxes(yaw,pitch,roll)[2],-1),norm(sub(point,manual?camera.eye:pos)));}
 function targetInfo(selected=null){
   const forward=scale(jetAxes(yaw,pitch,roll)[2],-1);
   let closest=null,lock=null,previous=null,aimed=null,aimedScore=Infinity;
@@ -2522,8 +2524,8 @@ function targetInfo(selected=null){
   for(const target of candidates){
     const range=length(sub(target.p,pos));
     const lead=leadDirection(pos,target.p,target.velocity,roundSpeed);
-    const aim=dot(forward,lead);
-    const focus=dot(forward,norm(sub(target.p,pos)));
+    const aim=reticleAim(add(pos,scale(lead,range)));
+    const focus=reticleAim(target.p);
     const info={...target,range,aim,lead,focus};
     if(range<=cannonRange&&focus>.90){
       const score=(1-focus)*10000+range*.015;
@@ -2531,7 +2533,7 @@ function targetInfo(selected=null){
     }
     if(selected!==null&&targetKey(info)===selected)previous=info;
     if((target.drone||mode==='free'||arena.airCleared||(aim>.94&&range<cannonRange))&&(!closest||range<closest.range))closest=info;
-    if(range<cannonRange&&aim>(target.drone?.992:.971)&&(!lock||aim>lock.aim))lock=info;
+    if(range<=cannonRange&&aim>=cannonLockCos&&(!lock||aim>lock.aim))lock=info;
   }
   return {closest,lock,forward,previous,aimed};
 }
@@ -3684,8 +3686,8 @@ function liveDisplayTarget(){
   const p=vehicle?add(vehicle.p,[0,1.3,0]):fighter?.p??drone?.p??(currentBoat?add(currentBoat.p,[0,4.7,0]):displayedTarget.p);
   const range=length(sub(p,pos));
   const lead=leadDirection(pos,p,drone?.v??currentBoat?.velocity??[0,0,0],roundSpeed);
-  const aim=dot(scale(jetAxes(yaw,pitch,roll)[2],-1),lead);
-  return {p,range,aim,lead};
+  const aim=reticleAim(add(pos,scale(lead,range)));
+  return {...displayedTarget,p,range,aim,lead};
 }
 function formatTargetRange(range){
   return range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range/10)*10+' м';
@@ -3698,7 +3700,7 @@ function updateMarkers(){
   markerViewport=[canvas.clientWidth,canvas.clientHeight];
   markMissile(arena.missiles.find(item=>item.hostile&&!item.decoy));
   const active=liveDisplayTarget(),marker=$('marker');
-  const locked=Boolean(active&&active.aim>.992&&active.range<cannonRange);
+  const locked=Boolean(active&&active.aim>=cannonLockCos&&active.range<=cannonRange);
   markLead(missileCamera?null:active,locked);
   if(!started||paused||!active||(inFreeCamera()&&length(sub(active.p,camera.eye))>quality.range)){
     marker.hidden=true;
@@ -3713,6 +3715,7 @@ function updateMarkers(){
   placeMarker(marker,clamp(50+x*50,12,88),depth>5?clamp(50-y*50-lift*100,15,84):58);
   markerText(marker,(off?(vertical?(y>0?'↑ ':'↓ '):x<0?'← ':'→ '):'')+label);
   marker.classList.toggle('locked',locked);
+  const rocket=findPlayerMissileTarget();marker.classList.toggle('missile-ready',Boolean(rocket&&targetKey(rocket)===targetKey(active)));
 }
 function updateHud(){
   $('speed').textContent=Math.round(speed*3.6);
@@ -3756,11 +3759,11 @@ function updateHud(){
   $('roll-progress').textContent=progress.rollDone?'Выполнено':Math.floor(progress.roll/TAU*100)+'%';
   $('loop-progress').textContent=progress.loopDone?'Выполнено':Math.floor(progress.loop/TAU*100)+'%';
   const {closest,lock,previous,aimed}=targetInfo(targetKey(displayedTarget));
-  const next=aimed||lock||closest||(intercept&&arena.airCleared?surfaceTargets().reduce((best,item)=>{
+  const next=lock||aimed||closest||(intercept&&arena.airCleared?surfaceTargets().reduce((best,item)=>{
     const range=length(sub(item.p,pos));
     return !best||range<best.range?{...item,range,aim:0}:best;
   },null):null);
-  const keep=previous&&next&&previous.range<=cannonRange&&previous.focus>.94&&previous.focus>=next.focus-.008&&(lock?previous.aim>.991&&lock.aim-previous.aim<.004:
+  const keep=previous&&next&&previous.range<=cannonRange&&previous.focus>.94&&previous.focus>=next.focus-.008&&(lock?previous.aim>=cannonLockCos&&lock.aim-previous.aim<.0004:
     previous.range<next.range*1.18+75);
   const watch=observing&&observerCamera===1&&!missileCamera?observationTarget():null;
   const viewed=watch?{...watch,range:length(sub(watch.p,pos)),aim:0}:null;
@@ -3768,7 +3771,7 @@ function updateHud(){
   if(active){
     const {range}=active;
     const label=formatTargetRange(range);
-    const activeLocked=range<cannonRange&&active.aim>(active.drone?.992:.971);
+    const activeLocked=range<=cannonRange&&active.aim>=cannonLockCos;
     $('objective').textContent=active.vehicle?targetName(active):active.fighter?targetName(active):active.asset?active.asset.name:active.unit?(active.unit.battery?(active.unit.defense==='gun'?'Зенитная пушка':'Батарея ПВО'):active.unit.town):
       active.boat?'Катер · корпус '+Math.round(fleet[active.boat.id].hull/8*100)+'%':`Дронов в воздухе: ${arena.drones.length}`;
     $('distance').textContent=active.drone&&active.drone.chargeUntil!==null?'Дрон готовится стрелять':activeLocked?'Цель в прицеле · '+label:
