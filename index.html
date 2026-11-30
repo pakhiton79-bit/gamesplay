@@ -2756,6 +2756,26 @@ function fighterFlares(fighter){
  for(const side of [-1,1])arena.decoys.push({p:add(fighter.p,localVector([side*6,-1,2],axes)),
   v:add(scale(fighter.v,.94),localVector([side*54,-18,26],axes)),life:2.05,nextTrailAt:clock,trail:[],volley});
 }
+function chooseFighterTarget(fighter,choices){
+ const threats=groundUnits.filter(u=>u.battery&&groundState[u.id].hp>0&&length(sub(u.p,fighter.p))<4200);
+ const assignments=new Map();for(const other of arena.fighters){if(other===fighter||other.hp<=0)continue;const key=targetKey(other.target);if(key!=null)assignments.set(key,(assignments.get(key)??0)+1);}
+ const score=t=>{
+  const assigned=assignments.get(targetKey(t))??0;
+  const ground=!t.drone&&!t.missile,defense=t.unit?.battery;
+  const danger=ground&&!defense&&threats.some(u=>length(sub(u.p,t.p))<2200)?1500:0;
+  return length(sub(t.p,fighter.p))+assigned*(t.drone?1700:1100)+danger-(defense?650:0)-(t.asset?.runway!=null?450:0);
+ };
+ let best=null,bestScore=Infinity;for(const choice of choices){const value=score(choice);if(value<bestScore){best=choice;bestScore=value;}}return best;
+}
+function fighterExit(fighter,target){
+ const away=norm(sub(fighter.p,target.p)),side=[-away[2],0,away[0]],sign=fighter.id%2?1:-1;
+ fighter.egressPoint=add(fighter.p,add(scale(away,1500),scale(side,sign*700)));
+ fighter.egressPoint[1]=Math.max(fighter.p[1]+140,clearance(fighter.egressPoint,260));
+ fighter.egressUntil=clock+5.5;fighter.attackUntil=0;fighter.nextAttackAt=clock+7;
+}
+function fighterShellThreat(fighter){
+ return arena.rounds.find(r=>{if(!r.hostile)return false;const d=sub(fighter.p,r.p),relative=sub(r.v,fighter.v),t=dot(d,relative)/Math.max(1,dot(relative,relative));return t>0&&t<1.1&&length(sub(d,scale(relative,t)))<65;});
+}
 function stepFighters(dt){
  if(arena.needsWingman)refillWingman();
  const sharedPlayerTarget=playerIntent();
@@ -2778,15 +2798,21 @@ function stepFighters(dt){
    const ground=surfaceTargets();
    let choices=combatMode()?(battleSettings.role==='ground'?(ground.length?ground:air):battleSettings.role==='air'?(air.length?air:ground):fighter.id%3===1&&sites.length?sites:air.length?air:ground):[];
    if(leader)choices=choices.filter(target=>length(sub(target.p,leader.p))<2800);
-   choices.sort((a,b)=>length(sub(a.p,fighter.p))-length(sub(b.p,fighter.p)));
-   fighter.target=choices.length?choices[fighter.id%Math.min(3,choices.length)]:null;
+   fighter.target=chooseFighterTarget(fighter,choices);
    fighter.nextTargetAt=clock+1.4;
   }
   let target=resolveCombatTarget(fighter.target);
   const patrol=add(pos,[Math.cos(clock*.02+fighter.id*2)*1200,220+Math.min(fighter.id,7)*60,Math.sin(clock*.02+fighter.id*2)*1200]);
   let delta=sub(target?.p??patrol,fighter.p);
   const range=length(delta);
-  const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<1150);
+  const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<2000);
+  const shell=fighterShellThreat(fighter);
+  const merge=arena.drones.find(d=>{if(d.charge<=0)return false;const gap=sub(d.p,fighter.p),relative=sub(fighter.v,d.v),t=dot(gap,relative)/Math.max(1,dot(relative,relative));return t>0&&t<1.8&&length(sub(gap,scale(relative,t)))<110;});
+  const evading=Boolean(threat||shell||merge);
+  if(fighter.hp<=35&&clock>=(fighter.withdrawUntil??0)&&clock>=(fighter.nextWithdrawAt??0)){fighter.withdrawUntil=clock+14;fighter.nextWithdrawAt=clock+45;fighter.egressPoint=add(pos,localVector([(fighter.id%2?1:-1)*1400,350,1800],jetAxes(yaw,0,0)));fighter.egressPoint[1]=Math.max(fighter.egressPoint[1],clearance(fighter.egressPoint,300));}
+  const withdrawing=fighter.hp<=35&&clock<(fighter.withdrawUntil??0);
+  if(target&&!target.missile&&!evading&&!withdrawing&&clock>=(fighter.egressUntil??0)&&range<(target.drone?(fighter.hp<=35?750:480):(fighter.hp<=35?1800:1100)))fighterExit(fighter,target);
+  const exiting=clock<(fighter.egressUntil??0)||withdrawing;
   if(threat||(urgent?.missile&&length(sub(urgent.p,leader.p))<1800&&length(sub(fighter.p,leader.p))<750))fighterFlares(fighter);
   const separation=leader?length(sub(fighter.p,leader.p)):0;
   if(fighter.joining&&separation<500)fighter.joining=false;
@@ -2795,8 +2821,8 @@ function stepFighters(dt){
   }
   const attacking=Boolean(leader&&target&&!threat&&clock<(fighter.attackUntil??0)&&separation<(priority?5500:2300));
   if(leader&&!attacking)fighter.attackUntil=0;
-  const following=Boolean(leader&&!threat&&!attacking);
-  fighter.task=threat?'evade':attacking?(urgent?'defend':priority?'support':'attack'):following?(separation>700?'regroup':'formation'):'attack';
+  const following=Boolean(leader&&!evading&&!exiting&&!attacking);
+  fighter.task=evading?'evade':withdrawing?'withdraw':exiting?'egress':attacking?(urgent?'defend':priority?'support':'attack'):following?(separation>700?'regroup':'formation'):'attack';
   let formationPace=212;
   if(following){
     const slot=formationSlot(fighter,leader),error=sub(slot,fighter.p);
@@ -2805,22 +2831,29 @@ function stepFighters(dt){
     delta=desired;formationPace=clamp(length(desired),85,length(error)>1500?365:335);
     if(length(sub(fighter.p,leader.p))<35){delta=add(delta,scale(norm(sub(fighter.p,leader.p)),180));delta[1]+=50;}
   }
+  if(exiting&&!evading)delta=sub(fighter.egressPoint,fighter.p);
   let course=Math.atan2(delta[0],-delta[2]),climb=clamp(Math.atan2(delta[1],Math.hypot(delta[0],delta[2])),-.35,.42);
-  if((!following&&range<(target?.missile?70:target?.drone?300:620))||threat){course=fighter.yaw+(fighter.id%2?1:-1)*1.12;climb=Math.max(climb,.20);}
+  if(evading){
+   const incoming=threat??shell??merge,approach=norm(sub(incoming.p,fighter.p));
+   const a=Math.atan2(approach[0],-approach[2]),left=a+Math.PI/2,right=a-Math.PI/2;
+   if(clock>=(fighter.breakUntil??0)){fighter.breakHeading=Math.abs(angle(left-fighter.yaw))<Math.abs(angle(right-fighter.yaw))?left:right;fighter.breakUntil=clock+1.3;}
+   course=fighter.breakHeading;climb=Math.max(climb,.12);fighter.attackUntil=0;
+  }
   const nose=scale(jetAxes(fighter.yaw,fighter.pitch,0)[2],-1);
-  if(squadSize<=48||clock>=(fighter.nextTerrainAt??0)||fighter.terrainPitch==null){fighter.terrainPitch=Math.max(...[140,360,700,1100].map(d=>Math.atan2(clearance(add(fighter.p,scale(nose,d)),140)-fighter.p[1],d)));fighter.nextTerrainAt=clock+.10;}
+  if(squadSize<=48||clock>=(fighter.nextTerrainAt??0)||fighter.terrainPitch==null){fighter.terrainPitch=Math.max(...[180,420,800,1400].map(d=>{const look=[Math.sin(course),0,-Math.cos(course)],point=add(fighter.p,scale(look,d));return Math.atan2(surfaceHeight(point)+180-fighter.p[1],d);}));fighter.nextTerrainAt=clock+.10;}
   const terrainPitch=fighter.terrainPitch;
-  climb=Math.max(climb,clamp(terrainPitch,-.4,.55));
+  const agl=fighter.p[1]-surfaceHeight(fighter.p),pullUp=agl<100;
+  climb=Math.max(climb,clamp(terrainPitch,-.4,.70),pullUp?.68:-1);
   let turn=clamp(angle(course-fighter.yaw)*(following?3.6:urgent?2.8:2.0),following?-1.55:urgent?-1.35:-1.0,following?1.55:urgent?1.35:1.0);
   if(squadSize<=48||clock>=(fighter.nextSeparationAt??0)||fighter.separationTurn==null){
    fighter.separationTurn=0;
    for(const other of arena.fighters){if(other===fighter||other.hp<=0)continue;
     const apart=sub(fighter.p,other.p);if(length(apart)<(following?48:190))fighter.separationTurn+=clamp(angle(Math.atan2(apart[0],-apart[2])-fighter.yaw),-.45,.45);
    }fighter.nextSeparationAt=clock+.10;
-  }turn+=fighter.separationTurn;
+  }turn=clamp(turn+fighter.separationTurn,-1.45,1.45);
   fighter.yaw=angle(fighter.yaw+turn*dt);fighter.bank=mix(fighter.bank,-turn*.9,1-Math.exp(-dt*4));
   fighter.pitch=mix(fighter.pitch,climb,1-Math.exp(-dt*3));
-  const pace=following?formationPace:threat?284:attacking?Math.max(230,Math.min(295,length(leader.v)+35)):range>2500?258:212;
+  const pace=evading||exiting||pullUp?310:following?formationPace:threat?284:attacking?Math.max(230,Math.min(295,length(leader.v)+35)):range>2500?258:212;
   fighter.v=scale(jetAxes(fighter.yaw,fighter.pitch,0)[2],-pace);
   fighter.previous=fighter.p;fighter.p=add(fighter.p,scale(fighter.v,dt));
   const collision=surfaceCollision(fighter.previous,fighter.p,jetAxes(fighter.yaw,fighter.pitch,fighter.bank));
@@ -2833,7 +2866,7 @@ function stepFighters(dt){
    }
    fighter.sampleAt=clock+.07;
   }
-  if(!target||!combatMode())continue;
+  if(!target||!combatMode()||evading||pullUp||exiting&&!target.missile)continue;
   const direction=scale(jetAxes(fighter.yaw,fighter.pitch,fighter.bank)[2],-1),aim=leadDirection(fighter.p,target.p,target.velocity??[0,0,0],friendlyMissileSpeed);
   const aligned=dot(direction,aim),muzzle=add(fighter.p,scale(direction,10));
   if(range>(target.missile?80:attacking?220:450)&&range<friendlyMissileRange&&aligned>(target.missile?.75:attacking?.88:.94)&&clock>=fighter.nextShotAt&&arena.missiles.filter(m=>!m.hostile).length<9){
@@ -2841,6 +2874,7 @@ function stepFighters(dt){
    if(clear){
     launchFriendlyMissile(muzzle,direction,target,fighter.id);
     fighter.nextShotAt=clock+8+(fighter.id%8)*.45;fighter.firedAt=clock;
+    if(!target.missile)fighterExit(fighter,target);
     if(attacking){fighter.attackUntil=Math.min(fighter.attackUntil,clock+1.5);fighter.nextAttackAt=clock+12;}
    }
   }
@@ -3753,7 +3787,7 @@ function updateHud(){
   $('missile-lock').textContent=missileLock?'Ракета: захват '+formatTargetRange(missileLock.range):'Без захвата · V — пуск прямо · захват до 3,5 км';
   const escort=arena.fighters.find(f=>f.id===0&&battleSettings.formation!=='independent');
   $('wingman-status').hidden=!escort;
-  if(escort)$('wingman-status').textContent='Ведомый: '+(escort.hp<=0?'потерян':({defend:'прикрывает / перехватывает',support:'атакует твою цель',attack:'атакует',regroup:'возвращается',evade:'уклоняется',formation:'в строю'}[escort.task]??'в строю'))+' · Свои: '+(arena.fighters.filter(f=>f.hp>0).length+(arena.shield>0?1:0))+'/'+squadSize;
+  if(escort)$('wingman-status').textContent='Ведомый: '+(escort.hp<=0?'потерян':({defend:'прикрывает / перехватывает',support:'атакует твою цель',attack:'атакует',regroup:'возвращается',egress:'выходит из атаки',withdraw:'отходит с повреждениями',evade:'уклоняется',formation:'в строю'}[escort.task]??'в строю'))+' · Свои: '+(arena.fighters.filter(f=>f.hp>0).length+(arena.shield>0?1:0))+'/'+squadSize;
   $('decoy-count').hidden=!intercept;
   $('decoy-count').textContent='ЛТЦ ∞';
   const threat=$('threat'), missile=arena.missiles.find(item=>item.hostile&&!item.decoy);
