@@ -3271,7 +3271,7 @@ function tryFlare(missile,heading,random=Math.random){
   if(!candidate)return;
   missile.attempted.add(candidate.volley);
   if(missile.source==='ground'){missile.flareChecks=(missile.flareChecks??0)+1;missile.nextFlareCheck=clock+.9;}
-  if(random()<(missile.source==='ground'?.16:flareChance)){
+  if(random()<(missile.source==='ground'?.32:flareChance)){
     missile.decoy=candidate;
     setToast('Ракета ушла на тепловую ловушку');
   }else setToast('Ракета продолжает преследование');
