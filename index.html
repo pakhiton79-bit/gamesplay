@@ -99,13 +99,14 @@
         <div id="deployment-tools" hidden>
           <span class="deployment-step">ШАГ 1 / 2 · ПОДГОТОВКА МИРА</span>
           <h2>Расставь ПВО</h2><p>Создай поле боя, затем запусти наблюдение. Сохранённые позиции уже на карте.</p>
+          <label class="deployment-squad" for="deployment-defense">Новая установка<select class="mode" id="deployment-defense"><option value="sam">Ракетная ПВО · 3 км</option><option value="gun">Зенитная пушка · 2,2 км</option></select></label>
           <div class="deployment-toolset" aria-label="Инструменты расстановки">
             <button class="mode" id="deploy-place" type="button" aria-pressed="true">＋ Поставить</button><button class="mode" id="deploy-pan" type="button" aria-pressed="false">✥ Двигать карту</button><button class="mode" id="deploy-delete" type="button" aria-pressed="false">− Удалить</button>
           </div>
           <p>Перетаскивай установки мышью. Колесо приближает карту под курсором, правая кнопка перемещает её.</p>
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
-          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца — дальность ПВО, 3 км.</p>
+          <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца: ракеты — 3 км, зенитные пушки — 2,2 км.</p>
           <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3>
             <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
             <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
@@ -202,11 +203,11 @@ const islands = [
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[8,12,16];
 const samRange=3000;
-const safeEntryMargin=2400,enemyStartDistance=6500;
+const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2200;
 const roundSpeed=1220;
 const cannonRange=7000;
 const cannonLife=(cannonRange+300)/roundSpeed;
-const friendlyMissileRange=8000,friendlyMissileSpeed=1050,friendlyMissileLife=14;
+const friendlyMissileRange=3500,friendlyMissileSpeed=1050,friendlyMissileLife=8;
 const friendlyMissileTurnRate=1.65,friendlyMissileOffAxis=70*Math.PI/180,missileAcquireAngle=45*Math.PI/180;
 const droneBreakRange=1210;
 const droneRejoinRange=1900;
@@ -341,7 +342,8 @@ void main(){
     float detail=noise(p*.079+uTime*.04);
     sea+=vec3(.09,.15,.147)*(a*.15+b*.12+swell*.16+(detail-.5)*.45*fine);
     float foam=smoothstep(.43,.79,coast)*smoothstep(.87,.99,swell)*smoothstep(.35,.72,noise(p*.019))*fine;
-    sea+=foam*vec3(.23,.26,.20);
+    float breakers=pow(max(0.,sin(coast*74.-uTime*1.8+noise(p*.035)*2.)),12.)*smoothstep(.22,.68,coast)*(1.-smoothstep(.85,.99,coast))*fine;
+    sea+=(foam*.65+breakers*.7)*vec3(.43,.49,.43);
     vec3 reflection=mix(mix(vec3(.075,.12,.185),vec3(.35,.49,.51),uDay),horizon,pow(max(0.,dot(ray.xz,uSun.xz)),3.));
     col=mix(sea*mix(vec3(.26,.39,.59),vec3(1.),uDay),reflection,fresnel*.64);
     float moonglint=max(0.,dot(refl,uMoon));
@@ -366,7 +368,7 @@ void main(){
   float z=dot(d,uForward);
   gl_Position=vec4(dot(d,uRight)/uLens.x,dot(d,uUp)/uLens.y,z*1.000006-0.60,z);
   vWorld=p;vDepth=z;vColor=aColor;
-  vNormal=uAxisX*aNormal.x+uAxisY*aNormal.y+uAxisZ*aNormal.z;
+  vNormal=uAxisX*aNormal.x/max(.0001,dot(uAxisX,uAxisX))+uAxisY*aNormal.y/max(.0001,dot(uAxisY,uAxisY))+uAxisZ*aNormal.z/max(.0001,dot(uAxisZ,uAxisZ));
 }
 `;
 const meshFragment=`
@@ -649,11 +651,12 @@ for(const town of settlements){
     if(lower<3||h>420||h-lower>8.5)continue;
     const battery=placed===0||placed===15;
     const total=battery?9:variant===2?17+seed%8:variant===3?10+seed%5:8+seed%7;
-    groundUnits.push({id:groundUnits.length,p:[x,h+.2,z],base:lower-.8,width,depth,height:total,
-      battery,variant,town:town.name,heading});
+    groundUnits.push({id:groundUnits.length,p:[x,h+.2,z],base:lower-.8,width:battery&&placed===15?12:width,depth:battery&&placed===15?12:depth,height:battery&&placed===15?5.5:total,
+      battery,defense:battery&&placed===15?'gun':'sam',variant,town:town.name,heading});
     placed++;
   }
 }
+for(const town of settlements){const generator=groundUnits.find(u=>!u.battery&&u.town===town.name&&(u.variant===3||u.variant===2))??groundUnits.find(u=>!u.battery&&u.town===town.name);if(generator)generator.powerStation=true;}
 const groundCells=new Map();
 const groundCellKey=(x,z)=>Math.floor(x/320)+','+Math.floor(z/320);
 function indexGroundUnits(){
@@ -678,6 +681,7 @@ function blockMesh(out,x,y,z,w,h,d,color,roof=color){
   quad(out,top(e),top(c),top(b),top(a),roof);
 }
 function makeGroundMeshes(){
+  const windowLights=[];
   const houses=[0xd1bea5,0xb6bdb2,0xcbad92,0x889393].map((color,i)=>{
     const out=[];
     const eave=i===2?.88:.69,roof=rgba([0x9e5948,0x545d64,0x776756,0x657c79][i]);
@@ -699,9 +703,14 @@ function makeGroundMeshes(){
       if(i!==3)blockMesh(out,.507,y,x,.017,.11,.16,rgba(0x788b8b));
     }
     blockMesh(out,-.13,0,-.507,.16,.23,.016,rgba(0x796451));
-    return buffer(out);
+    const lights=[];
+    for(const x of [-.29,0,.29])for(const y of floors){
+      blockMesh(lights,x,y,-.519,.145,.09,.008,rgba(0xffd397));
+      if(i!==3)blockMesh(lights,.519,y,x,.008,.09,.125,rgba(0xffe2ad));
+    }
+    windowLights.push(buffer(lights));return buffer(out);
   });
-  const turret=[],radar=[],rubble=[],foundation=[],proxy=[];
+  const turret=[],radar=[],rubble=[],foundation=[],proxy=[],flakBase=[],flakBarrels=[];
   blockMesh(foundation,0,0,0,1,1,1,rgba(0x89867b));
   blockMesh(proxy,0,0,0,1,.72,1,rgba(0xb7aa94),rgba(0x7b6357));
   blockMesh(turret,0,0,0,1,.31,1,rgba(0x696b59));
@@ -716,7 +725,13 @@ function makeGroundMeshes(){
   for(let i=-2;i<=2;i++)blockMesh(radar,i*.12,.41,-.027,.012,.25,.014,rgba(0x3f574a));
   for(let i=0;i<7;i++)blockMesh(rubble,Math.cos(i*2.39)*.32,0,Math.sin(i*2.39)*.34,.21,
     .10+i%3*.048,.27,rgba(i%2?0x5e4b47:0x51463f));
-  return {houses,turret:buffer(turret),radar:buffer(radar),rubble:buffer(rubble),foundation:buffer(foundation),proxy:buffer(proxy)};
+  blockMesh(flakBase,0,.5,0,8,1.1,6,rgba(0x40534c));blockMesh(flakBase,0,1.6,0,3.6,1.6,3.2,rgba(0x718074));
+  for(const side of [-1,1])for(const z of [-2,0,2])blockMesh(flakBase,side*3.8,.2,z,.6,1.1,1,rgba(0x202a2d));
+  for(const side of [-1,1]){
+   tube(flakBarrels,[[side*.7,0,-.8,.19,.19],[side*.7,0,-5.8,.13,.13],[side*.7,0,-6.2,.22,.22]], [rgba(0x9ca49a),rgba(0x343e40)],10);
+   blockMesh(flakBase,side*2.5,1.3,.4,1.3,1.8,2.6,rgba(0x778570));
+  }
+  return {houses,windowLights,flakBase:buffer(flakBase),flakBarrels:buffer(flakBarrels),turret:buffer(turret),radar:buffer(radar),rubble:buffer(rubble),foundation:buffer(foundation),proxy:buffer(proxy)};
 }
 function buildTownRoads(){
   const out=[];
@@ -951,6 +966,7 @@ const defaultBattleSettings={formation:'pair',spacing:130,role:'mixed',air:'stan
 let battleSettings={...defaultBattleSettings},draftBattleSettings={...defaultBattleSettings};
 const allowedSquadSizes=[1,2,3,4,5,6,8];
 let squadSize=3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=3,deploymentWasPaused=false,deploymentWasWide=false;
+let selectedDefense='sam';
 let deploymentTool='place',deploymentSelection=-1,deploymentHover=null,deploymentPointer=null,deploymentHistory=[];
 let draftMode='observe',draftQuality=0,draftTime=2;
 let deploymentZoom=1,deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
@@ -989,10 +1005,41 @@ function createArena(){
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false,
     playerMissiles:4,nextPlayerMissileAt:0,autoTarget:null,autoFire:false,
     autoFlareAt:0,autoEvadeUntil:0,autoEvadeSide:1,autoRestartAt:Infinity,
-    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[],playerTarget:null,playerTargetUntil:0,lastAttacker:null,lastAttackAt:-Infinity};
+    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[],playerTarget:null,playerTargetUntil:0,lastAttacker:null,lastAttackAt:-Infinity,controlEpoch:0,wrecks:[],needsWingman:false,traffic:createWorldTraffic(),deferredExplosions:[]};
 }
 
 
+function createWorldTraffic(){
+ const vehicles=[];
+ for(const town of settlements){
+  let first=null,last=null,best=null,run=[];
+  for(let a=-170;a<=170;a+=10){const q=townPoint(town,a,0),h=terrainAt(q[0],q[1]);if(h>2){run.push(a);}else{if(run.length>(best?.length??0))best=run;run=[];}}
+  if(run.length>(best?.length??0))best=run;if(!best||best.length<7)continue;first=best[0]+8;last=best.at(-1)-8;
+  for(let i=0;i<4;i++){
+   const v={id:vehicles.length,town:town.name,townRef:town,middle:(first+last)*.5,radius:Math.max(25,(last-first)*.5),phase:i*TAU/4,kind:i===0?'fuel':i===1?'truck':'car',hp:2,at:null,p:[0,0,0],previous:[0,0,0],velocity:[0,0,0],yaw:0,pitch:0,panicUntil:0};
+   const p=trafficPoint(v,v.phase);v.p=p;v.previous=p.slice();vehicles.push(v);
+  }
+ }
+ return vehicles;
+}
+function trafficPoint(v,phase){const q=townPoint(v.townRef,v.middle+Math.cos(phase)*v.radius,Math.sin(phase)*3);return [q[0],terrainAt(q[0],q[1])+.4,q[1]];}
+function updateWorldTraffic(dt){
+ const detonations=arena.deferredExplosions.filter(e=>e.at<=clock);arena.deferredExplosions=arena.deferredExplosions.filter(e=>e.at>clock);
+ for(const e of detonations)projectileImpact({p:e.p,kind:'object'},true);
+ for(const v of arena.traffic){
+  if(v.hp<=0){v.velocity=[0,0,0];continue;}
+  if(arena.surfaceHits.some(h=>h.heavy&&clock-h.at<.4&&length(sub(h.p,v.p))<250))v.panicUntil=clock+6;
+  const phase=v.phase+dt*(clock<v.panicUntil?19:12)/v.radius,p=trafficPoint(v,phase);
+  const blocked=(groundCells.get(groundCellKey(p[0],p[2]))??[]).some(u=>{
+   if(groundState[u.id].hp<=0)return false;const dx=p[0]-u.p[0],dz=p[2]-u.p[2],c=Math.cos(u.heading),sn=Math.sin(u.heading);
+   return Math.abs(dx*c+dz*sn)<u.width*.5+1&&Math.abs(dz*c-dx*sn)<u.depth*.5+1;
+  });
+  v.previous=v.p.slice();
+  if(blocked||terrainAt(p[0],p[2])<1){v.velocity=[0,0,0];continue;}
+  v.phase=phase;v.velocity=scale(sub(p,v.p),1/Math.max(.001,dt));v.p=p;
+  if(length(v.velocity)>.1){v.yaw=Math.atan2(v.velocity[0],-v.velocity[2]);v.pitch=clamp(Math.atan2(v.velocity[1],Math.hypot(v.velocity[0],v.velocity[2])),-.25,.25);}
+ }
+}
 function terrainAt(x,z){return Math.max(0,...islands.map(island=>islandHeight(x,z,island)));}
 function batterySite(x,z){
  if(!Number.isFinite(x)||!Number.isFinite(z)||x<world.west||x>world.east||z<world.north||z>world.south)return null;
@@ -1013,7 +1060,8 @@ function applyBatteryPositions(positions){
    const original=defaultGroundUnits.find(unit=>unit.battery&&Math.hypot(unit.p[0]-point[0],unit.p[2]-point[1])<.1);
    const site=original?{p:original.p.slice(),base:original.base}:batterySite(point[0],point[1]);
    if(!site||structures.some(unit=>unit.battery&&length(sub(unit.p,site.p))<42))continue;
-   structures.push({...site,width:original?.width??16,depth:original?.depth??18,height:9,battery:true,variant:0,town:original?.town??'Развёрнутая ПВО',heading:original?.heading??0});
+   const defense=point[2]==='gun'?'gun':point[2]==='sam'?'sam':original?.defense??'sam';
+   structures.push({...site,width:defense==='gun'?12:original?.width??16,depth:defense==='gun'?12:original?.depth??18,height:defense==='gun'?5.5:9,battery:true,defense,variant:0,town:original?.town??'Развёрнутая ПВО',heading:original?.heading??0});
  }
  groundUnits.splice(0,groundUnits.length,...structures.map((unit,id)=>({...unit,id})));
  indexGroundUnits();groundState=makeGroundState();
@@ -1039,7 +1087,7 @@ function openDeployment(){
  $('deployment-apply').textContent=mode==='observe'?'Начать наблюдение →':'Начать новый бой →';
  deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
  paused=true;held.clear();touches.clear();mouseFiring=false;setMouseAim(null);updateAudio(true);
- deploymentDraft=groundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);
+ deploymentDraft=groundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2],unit.defense??'sam']);
  draftMode=mode;draftQuality=qualityIndex;draftTime=timePeriod(phase);
  draftSquadSize=squadSize;draftBattleSettings={...battleSettings};wideMap=true;syncInstruments();
  $('map-toggle').textContent='Архипелаг';$('map-toggle').setAttribute('aria-pressed',true);
@@ -1093,7 +1141,7 @@ function editDeployment(px,py){
   if(index>=0){deploymentSelection=index;updateDeploymentStatus('ПВО №'+(index+1)+' · перетащи, чтобы переместить');drawMap();return;}
   if(deploymentDraft.length>=24){updateDeploymentStatus('Максимум 24 батареи. Удали лишнюю установку.');return;}
   if(!deploymentValid(p)){updateDeploymentStatus('Выбери сушу. Оставь немного места между установками ПВО');return;}
-  rememberDeployment();deploymentDraft.push(p);deploymentSelection=deploymentDraft.length-1;
+  rememberDeployment();deploymentDraft.push([p[0],p[1],selectedDefense]);deploymentSelection=deploymentDraft.length-1;
  }
  updateDeploymentStatus();drawMap();
 }
@@ -1103,7 +1151,7 @@ function panDeployment(dx,dy){
 }
 function moveDeployment(index,p){
  if(index<0||index>=deploymentDraft.length||!deploymentValid(p,index)){updateDeploymentStatus('Нельзя поставить здесь. Установка осталась на прежнем месте.');return false;}
- rememberDeployment();deploymentDraft[index]=p.slice();deploymentSelection=index;updateDeploymentStatus();return true;
+ rememberDeployment();deploymentDraft[index]=[p[0],p[1],deploymentDraft[index][2]??'sam'];deploymentSelection=index;updateDeploymentStatus();return true;
 }
 function zoomDeployment(px,py,direction){
  const before=mapProjection(),next=clamp(deploymentZoom*(direction<0?1.5:1/1.5),1,12);
@@ -1126,36 +1174,61 @@ function samTempo(){return {low:{cap:6,perTarget:1,local:14},standard:{cap:16,pe
 function restoreScenario(){
  try{
   const saved=JSON.parse(window.localStorage?.getItem('lyra-scenario')??'null');
-  if(saved&&allowedSquadSizes.includes(saved.squadSize)&&Array.isArray(saved.positions)&&saved.positions.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))){
+  if(saved&&allowedSquadSizes.includes(saved.squadSize)&&Array.isArray(saved.positions)&&saved.positions.every(p=>Array.isArray(p)&&(p.length===2||p.length===3)&&p.slice(0,2).every(Number.isFinite)&&(p.length===2||['sam','gun'].includes(p[2])))){
    squadSize=saved.squadSize;battleSettings=normalizeBattleSettings(saved.battleSettings);applyBattleSettings();applyBatteryPositions(saved.positions);
   }
  }catch{}
 }
 
+function townPowered(town){const plant=groundUnits.find(u=>u.powerStation&&u.town===town);return !plant||groundState[plant.id].hp>0;}
+function buildCar(kind,color){
+ const out=[],paint=rgba(color);blockMesh(out,0,.35,0,2.4,1.1,kind==='car'?4.5:6,paint);blockMesh(out,0,1.4,kind==='car'?-.1:-1.4,1.9,.95,2.2,rgba(0x66838a));
+ if(kind==='truck')blockMesh(out,0,1.4,1.1,2.5,2.2,3.6,rgba(0xb6b7a9));
+ if(kind==='fuel')tube(out,[[0,2,-.2,1.0,1],[0,2,2.7,1,1],[0,2,3.1,.8,.8]], [rgba(0xb5b6a5),rgba(0xcd833c)],12);
+ for(const side of [-1,1])for(const z of [-1.5,1.5])blockMesh(out,side*1.15,.15,z,.4,.7,.8,rgba(0x202b2c));
+ blockMesh(out,0,1.53,-1.21,1.65,.55,.06,rgba(0x345c70));return out;
+}
+function buildTownLighting(){
+ return settlements.map(town=>{
+  const posts=[],lights=[],points=[];
+  for(let a=-140;a<=140;a+=40){const q=townPoint(town,a,8),h=terrainAt(q[0],q[1]);if(h<2)continue;
+   blockMesh(posts,q[0],h,q[1],.13,6,.13,rgba(0x536664));blockMesh(posts,q[0]-.7,h+5.9,q[1],1.5,.14,.16,rgba(0x849084));
+   blockMesh(lights,q[0]-.6,h+5.8,q[1],.7,.10,.4,rgba(0xffd493));points.push([q[0]-.6,h+5.8,q[1]]);
+  }
+  return {town:town.name,p:[town.x,0,town.z],posts:buffer(posts),lights:buffer(lights),points};
+ });
+}
+function buildPowerDetails(){
+ const out=[];for(const side of [-1,1]){
+  tube(out,[[side*2.5,0,0,1.2,1.2],[side*2.5,8,0,.85,.85],[side*2.5,8.5,0,1,1]], [rgba(0x87887b),rgba(0xbeb8a2)],12);
+  blockMesh(out,side*3,0,2,2.3,2.6,3.2,rgba(0x3c5e5c));
+ }return out;
+}
 function initializeGraphics(){
   const sky=program(skyVertex,skyFragment),mesh=program(meshVertex,meshFragment);
   const screen=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const lights=[], droneLights=[], jet=buildJet(lights),ports=buildLandmarks();
+  const droneBody=buildDrone(droneLights);
   portState=makePortState();
   return {
     sky,mesh,screen,terrain:islands.map(island=>{
       const trees=[];
       appendVegetation(trees,island);
-      return {island,levels:[1,.55,.29].map(detail=>buffer(buildTerrain([island],detail))),trees:buffer(trees)};
+      return {island,levels:[1.35,.65,.32].map(detail=>buffer(buildTerrain([island],detail))),trees:buffer(trees)};
     }),
-    ports,ground:makeGroundMeshes(),
+    ports,cars:[buffer(buildCar('fuel',0xc7873e)),buffer(buildCar('truck',0x587d85)),buffer(buildCar('car',0xa34e43)),buffer(buildCar('car',0x769385))],townLighting:buildTownLighting(),ground:makeGroundMeshes(),powerPlant:buffer(buildPowerDetails()),
     roads:buffer(buildTownRoads()),
     boat:buffer(buildBoat()),birds:buildBirds(),
     jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
-    drone:buffer(buildDrone(droneLights)),droneLights:buffer(droneLights),
+    drone:buffer(droneBody),droneLights:buffer(droneLights),droneWreck:buildWreck(droneBody,droneLights),
     round:buffer(buildBolt(0xe5c9a1,.53,19)), tracer:buffer(buildBolt(0xffdfaa,.71,30)),
-    enemyTracer:buffer(buildBolt(0xffa071,.72,24)),
+    enemyTracer:buffer(buildBolt(0xffa071,.72,24)),flakTracer:buffer(buildBolt(0xffd58b,.6,22)),
     missile:buffer(buildMissile()),missileFire:buffer(buildBolt(0xff8d50,.85,8)),
     playerMissileFire:buffer(buildBolt(0xa3eacb,.85,8)),playerMissileGlow:buffer(buildGlare(0x68dabb)),
     spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xffab62,2.1,4,true)),
-    glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),
+    shadow:buffer(buildGlare(0x071b20)),glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),
     spray:buffer(buildGlare(0xb2e9ed)),dust:buffer(buildGlare(0xb58a66)),
     engineFlame:buffer(buildBolt(0x8cb9ff,.46,4.8,true)),engineGlow:buffer(buildGlare(0x8dbaff)),
     exhaust:gl.createBuffer()
@@ -1206,8 +1279,8 @@ function observationTarget(){
 function cycleObservedTarget(){
   if(mode!=='observe')return;
   const candidates=[...arena.fighters.filter(f=>f.hp>0).map(fighter=>({fighter,p:fighter.p})),...arena.drones.filter(drone=>drone.charge>0).map(drone=>({drone,p:drone.p})),...surfaceTargets()];
-  const kind=target=>target?.fighter?'fighter':target?.drone?'air':target?.boat?'ship':target?.unit?.battery?'battery':target?.unit?'building':'port';
-  const groups=['fighter','air','ship','battery','building','port'].map(type=>candidates.filter(item=>kind(item)===type)
+  const kind=target=>target?.fighter?'fighter':target?.drone?'air':target?.vehicle?'vehicle':target?.boat?'ship':target?.unit?.battery?'battery':target?.unit?'building':'port';
+  const groups=['fighter','air','vehicle','ship','battery','building','port'].map(type=>candidates.filter(item=>kind(item)===type)
     .sort((a,b)=>length(sub(a.p,pos))-length(sub(b.p,pos)))[0]).filter(Boolean);
   if(!groups.length)return;
   const current=groups.findIndex(item=>kind(item)===kind(observationTarget()));
@@ -1410,6 +1483,18 @@ function directionAxes(vector){
   const forward=norm(vector),right=norm(cross(forward,[0,1,0]));
   return length(right)>.01?[right,cross(right,forward),scale(forward,-1)]:jetAxes(0,forward[1]>0?Math.PI/2:-Math.PI/2,0);
 }
+function renderWorldTraffic(){
+ for(const v of arena.traffic){
+  if(length(sub(v.p,camera.eye))>quality.trees+1200)continue;
+  if(v.hp<=0){draw(graphics.ground.rubble,v.p,identity.map((a,i)=>scale(a,[3,1.2,5][i])));continue;}
+  draw(graphics.cars[v.id%4],v.p,jetAxes(v.yaw,v.pitch,0));
+ }
+ for(const lamps of graphics.townLighting){
+  if(length(sub(lamps.p,camera.eye))>quality.trees+1800)continue;
+  draw(lamps.posts,[0,0,0],identity);
+  if(light.day<.7&&townPowered(lamps.town))draw(lamps.lights,[0,0,0],identity,1,(.7-light.day)*1.4);
+ }
+}
 function renderWaterTraffic(){
   for(let i=0;i<waterTraffic.length;i++){
     const boat=waterTraffic[i];
@@ -1431,9 +1516,17 @@ function renderGroundUnits(){
       const baseAxes=jetAxes(unit.heading,0,0).map((axis,i)=>scale(axis,[unit.width,unit.p[1]-unit.base+.18,unit.depth][i]));
       draw(graphics.ground.foundation,[unit.p[0],unit.base,unit.p[2]],baseAxes);
     }
+    if(unit.defense==='gun'&&unit.battery&&state.hp>0){
+      draw(graphics.ground.flakBase,unit.p,jetAxes(heading,0,0));
+      const aim=state.gunAim??norm(sub(targetPosition,add(unit.p,[0,3.1,0])));
+      draw(graphics.ground.flakBarrels,add(unit.p,[0,3.1,0]),jetAxes(Math.atan2(aim[0],-aim[2]),Math.asin(clamp(aim[1],-.9,.9)),0));
+      continue;
+    }
     const mesh=state.hp<=0?graphics.ground.rubble:unit.battery?graphics.ground.turret:
       detailed?graphics.ground.houses[unit.variant]:graphics.ground.proxy;
     draw(mesh,unit.p,axes);
+    if(state.hp>0&&!unit.battery&&detailed&&light.day<.65&&townPowered(unit.town)&&unit.id%4!==0)draw(graphics.ground.windowLights[unit.variant],unit.p,axes,1,(.65-light.day)*1.3);
+    if(unit.powerStation&&state.hp>0&&detailed)draw(graphics.powerPlant,add(unit.p,[0,unit.height*.75,0]),jetAxes(unit.heading,0,0));
     if(unit.battery&&state.hp>0&&distance<3500){
       const radarAxes=jetAxes(clock*.7+unit.id,0,0).map(axis=>scale(axis,8));
       draw(graphics.ground.radar,add(unit.p,[0,unit.height*.65,0]),radarAxes);
@@ -1483,6 +1576,30 @@ function renderEffects(){
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   renderBoatWakes();
+  for(const v of arena.traffic){
+   if(length(sub(v.p,camera.eye))>1800)continue;
+   if(v.hp<=0){const t=clock-v.at;if(t<50)for(let i=0;i<4;i++){const age=(t*.3+i*.25)%1;renderGlare(graphics.blastSmoke,add(v.p,[age*16,2+age*23,age*5]),2+age*7,Math.sin(age*Math.PI)*.25);}continue;}
+   if(light.day>.15)draw(graphics.shadow,add(v.p,[1,-.1,1]),[[2.4,0,0],[0,0,4],[0,1,0]],1,.24*light.day);
+  }
+  if(light.day>.15){
+    for(const unit of groundUnits){
+      if(length(sub(unit.p,camera.eye))>1500)continue;
+      const p=[unit.p[0]+4,terrainAt(unit.p[0]+4,unit.p[2]+3)+.28,unit.p[2]+3];
+      draw(graphics.shadow,p,[[unit.width*.8,0,0],[0,0,unit.depth*.8],[0,1,0]],1,.19*light.day);
+    }
+  }
+  for(const unit of groundUnits){
+    if(!unit.powerStation||groundState[unit.id].hp<=0||length(sub(unit.p,camera.eye))>1800)continue;
+    for(let i=0;i<5;i++){
+      const t=(clock*.17+i*.2)%1,p=add(unit.p,[t*22,unit.height*.75+9+t*35,Math.sin(i)*4+t*12]);
+      renderGlare(graphics.blastSmoke,p,3+t*10,Math.sin(t*Math.PI)*.13);
+    }
+  }
+  for(const w of arena.wrecks){
+    const t=clock-w.at,p=add(add(w.p,scale(w.v,t*.60)),[0,-t*t*11,0]);
+    if(p[1]<surfaceHeight(p))continue;
+    renderGlare(graphics.blastSmoke,add(p,[t*4,t*4,0]),5+t*3,Math.max(0,.35-t*.04));
+  }
   let fires=0;
   for(const unit of groundUnits){
     const at=groundState[unit.id].at,t=clock-at;
@@ -1518,7 +1635,7 @@ function renderEffects(){
     const [right,up,back]=directionAxes(round.v);
     const distance=length(sub(camera.eye,round.p));
     const width=clamp(distance*.0042,1,4);
-    const mesh=round.hostile?graphics.enemyTracer:round.tracer?graphics.tracer:graphics.round;
+    const mesh=round.source==='flak'?graphics.flakTracer:round.hostile?graphics.enemyTracer:round.tracer?graphics.tracer:graphics.round;
     draw(mesh,round.p,[scale(right,width),scale(up,width),back],1);
   }
   for(const missile of arena.missiles){
@@ -1531,6 +1648,15 @@ function renderEffects(){
     draw(graphics.spark,spark.p,directionAxes(spark.v),1,Math.min(1,spark.life*3.4));
   }
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+  for(const unit of groundUnits){const state=groundState[unit.id];if(unit.defense==='gun'&&clock<(state.gunMuzzleUntil??0)){const aim=state.gunAim;draw(graphics.flash,add(add(unit.p,[0,3.1,0]),scale(aim,6.2)),directionAxes(aim),1,.8);}}
+  for(const w of arena.wrecks){const t=clock-w.at,p=add(add(w.p,scale(w.v,t*.60)),[0,-t*t*11,0]);if(p[1]>surfaceHeight(p))renderGlare(graphics.glare,p,5+Math.sin(t*47),Math.max(0,.7-t*.1));}
+  if(light.day<.6){
+   for(const v of arena.traffic){if(v.hp<=0||length(sub(v.p,camera.eye))>1700)continue;
+    const axes=jetAxes(v.yaw,v.pitch,0);
+    for(const side of [-1,1])renderGlare(graphics.whiteGlare,add(v.p,localVector([side*.8,.8,-2.5],axes)),.8,(.6-light.day)*.8);
+   }
+   for(const lamps of graphics.townLighting){if(!townPowered(lamps.town))continue;for(const p of lamps.points)if(length(sub(p,camera.eye))<1700)renderGlare(graphics.whiteGlare,p,1.6,(.6-light.day)*.55);}
+  }
   const aircraft=[{p:pos,yaw,pitch,bank:roll,power:throttle},...arena.fighters.filter(f=>f.hp>0).map(f=>({...f,power:length(f.v)>250?.95:.62}))];
   if(!impact)for(const jet of aircraft){
     if(length(sub(jet.p,camera.eye))>4400)continue;
@@ -1800,8 +1926,10 @@ function render(axes){
   draw(graphics.roads,[0,0,0],identity);
   renderGroundUnits();
   renderWaterTraffic();
+  renderWorldTraffic();
   renderFlocks();
   renderFighters();
+  renderAircraftWrecks();
   if(impact&&impact.elapsed>=impact.contact){
     renderWreck();
   }else if(impact||missileCamera||mode==='observe'||cameraMode!==2){
@@ -1946,7 +2074,7 @@ function surfaceHeight(point,details){
   let height=0;
   for(const island of islands)height=Math.max(height,islandHeight(x,z,island));
   let kind=height>0?'ground':'water';
-  let boatId=null,unitId=null,assetId=null;
+  let boatId=null,unitId=null,assetId=null,vehicleId=null;
   for(const object of scenerySolids){
     if(portState[object.assetId]?.hp<=0)continue;
     const top=object.y+object.h;
@@ -1959,8 +2087,13 @@ function surfaceHeight(point,details){
   for(const unit of groundCells.get(groundCellKey(x,z))??[]){
     const dx=x-unit.p[0],dz=z-unit.p[2],c=Math.cos(unit.heading),s=Math.sin(unit.heading);
     if(Math.abs(dx*c+dz*s)>unit.width*.5||Math.abs(dz*c-dx*s)>unit.depth*.5)continue;
-    const top=unit.p[1]+unit.height*(groundState[unit.id].hp>0?1:.23);
+    const top=unit.p[1]+(groundState[unit.id].hp>0?Math.max(unit.height,unit.powerStation?unit.height*.75+8.5:0):unit.height*.23);
     if(top>height){height=top;kind='object';unitId=unit.id;assetId=null;}
+  }
+  for(const v of arena.traffic){
+   if(v.hp<=0||Math.abs(x-v.p[0])>4||Math.abs(z-v.p[2])>4)continue;
+   const dx=x-v.p[0],dz=z-v.p[2],c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
+   if(Math.abs(dx*c+dz*sn)<1.5&&Math.abs(dz*c-dx*sn)<3.2&&v.p[1]+2.8>height){height=v.p[1]+2.8;kind='object';vehicleId=v.id;unitId=null;assetId=null;}
   }
   if(height<12)for(const boat of waterTraffic){
     if(boat.sunk||fleet[boat.id].sinking)continue;
@@ -1969,9 +2102,9 @@ function surfaceHeight(point,details){
     const side=Math.abs(Math.cos(boat.yaw)*dx+Math.sin(boat.yaw)*dz);
     const along=-Math.sin(boat.yaw)*dx+Math.cos(boat.yaw)*dz;
     const top=boat.p[1]+(side<4&&along>-8&&along<8?8.5:3.1);
-    if(top>height&&side<6.5&&along>-21&&along<19){height=top;kind='object';boatId=boat.id;unitId=null;assetId=null;}
+    if(top>height&&side<6.5&&along>-21&&along<19){height=top;kind='object';boatId=boat.id;unitId=null;assetId=null;vehicleId=null;}
   }
-  if(details)Object.assign(details,{kind,boatId,unitId,assetId});
+  if(details)Object.assign(details,{kind,boatId,unitId,assetId,vehicleId});
   return height;
 }
 function projectileSurfaceHit(from,to){
@@ -1983,7 +2116,7 @@ function projectileSurfaceHit(from,to){
     const height=surfaceHeight(end,details);
     if(end[1]>height)continue;
     const p=details.kind==='object'?add(end,scale(norm(segment),-.80)):[end[0],height+.22,end[2]];
-    return {p,end,t,kind:details.kind,boatId:details.boatId,unitId:details.unitId,assetId:details.assetId};
+    return {p,end,t,kind:details.kind,boatId:details.boatId,unitId:details.unitId,assetId:details.assetId,vehicleId:details.vehicleId};
   }
   return null;
 }
@@ -2010,7 +2143,7 @@ function projectileImpact(hit,heavy){
   for(const unit of struckUnits){
     const state=groundState[unit.id];
     if(unit.id!==hit.unitId&&(!heavy||state.hp<=0||!inBlast(unit.p)))continue;
-    damageStructure(state,add(unit.p,[0,3,0]),unit.battery?'Батарея ПВО':unit.town);
+    damageStructure(state,add(unit.p,[0,3,0]),unit.battery?(unit.defense==='gun'?'Зенитная пушка':'Батарея ПВО'):unit.powerStation?'Электростанция · свет погас':unit.town);
   }
   const struckAssets=heavy?portAssets:hit.assetId==null?[]:[portAssets[hit.assetId]];
   for(const asset of struckAssets){
@@ -2023,6 +2156,11 @@ function projectileImpact(hit,heavy){
     if(state.hull)continue;
     state.sinking={at:clock,p:boat.p.slice(),yaw:boat.yaw};
     destroyed++;lastName='Катер';
+  }
+  for(const v of arena.traffic){
+   if(v.hp<=0||(v.id!==hit.vehicleId&&!inBlast(v.p)))continue;
+   const alive=v.hp>0;damageStructure(v,v.p,v.kind==='fuel'?'Топливозаправщик':'Транспорт');
+   if(alive&&v.hp<=0&&v.kind==='fuel'&&arena.deferredExplosions.length<16)arena.deferredExplosions.push({p:v.p.slice(),at:clock+.25});
   }
   if(destroyed)setToast(destroyed>1?`Уничтожено целей: ${destroyed}`:lastName+' · цель уничтожена');
   addSurfaceHit(hit,heavy||destroyed>0);
@@ -2116,8 +2254,9 @@ function launchWave(){
   arena.nextWaveAt=null;
   setToast(`Волна ${arena.wave+1} · дронов: ${n} · G — карта`);
 }
-const targetKey=target=>target?.missile??target?.drone??(target?.boat?'boat:'+target.boat.id:target?.unit?'unit:'+target.unit.id:target?.asset?'asset:'+target.asset.id:null);
+const targetKey=target=>target?.missile??target?.drone??(target?.vehicle?'vehicle:'+target.vehicle.id:target?.boat?'boat:'+target.boat.id:target?.unit?'unit:'+target.unit.id:target?.asset?'asset:'+target.asset.id:null);
 function liveSurface(target){
+  if(target.vehicle){const vehicle=arena.traffic[target.vehicle.id];return vehicle?.hp>0?{vehicle,p:add(vehicle.p,[0,1.3,0]),velocity:vehicle.velocity}:null;}
   if(target.boat){
     const boat=waterTraffic[target.boat.id];
     return boat&&!boat.sunk&&!fleet[boat.id].sinking?{boat,p:add(boat.p,[0,4.7,0]),velocity:boat.velocity}:null;
@@ -2132,6 +2271,7 @@ function surfaceTargets(local=false){
   for(const boat of waterTraffic){
     if(near(boat.p)&&!boat.sunk&&!fleet[boat.id].sinking)candidates.push({boat,p:add(boat.p,[0,4.7,0]),velocity:boat.velocity});
   }
+  for(const vehicle of arena.traffic)if(vehicle.hp>0&&near(vehicle.p))candidates.push({vehicle,p:add(vehicle.p,[0,1.3,0]),velocity:vehicle.velocity});
   for(const unit of groundUnits){
     if(near(unit.p)&&groundState[unit.id].hp>0)candidates.push({unit,p:add(unit.p,[0,unit.height*.68,0]),velocity:[0,0,0]});
   }
@@ -2143,10 +2283,10 @@ function surfaceTargets(local=false){
 function objectivesLeft(){
   const unseen=arena.airCleared?0:waveSizes.slice(arena.wave+1).reduce((a,b)=>a+b,0);
   return {air:arena.drones.length+unseen,ships:fleet.filter(state=>!state.sinking).length,
-    ground:groundState.filter(state=>state.hp>0).length+portState.filter(state=>state.hp>0).length};
+    ground:groundState.filter(state=>state.hp>0).length+portState.filter(state=>state.hp>0).length+arena.traffic.filter(v=>v.hp>0).length};
 }
 function targetName(target){
-  return (target?.fighter?(formationLeader(target.fighter)?'Ведомый ':'Союзный истребитель ')+(target.fighter.id+2):null)??target?.asset?.name??(target?.unit?(target.unit.battery?'Батарея ПВО':target.unit.town+' · здание'):target?.boat?'Катер':target?.drone?'Дрон':'Цель');
+  return (target?.vehicle?(target.vehicle.kind==='fuel'?'Топливозаправщик':'Транспорт'):null)??(target?.fighter?(formationLeader(target.fighter)?'Ведомый ':'Союзный истребитель ')+(target.fighter.id+2):null)??target?.asset?.name??(target?.unit?(target.unit.battery?(target.unit.defense==='gun'?'Зенитная пушка':'Батарея ПВО'):target.unit.powerStation?'Электростанция · '+target.unit.town:target.unit.town+' · здание'):target?.boat?'Катер':target?.drone?'Дрон':'Цель');
 }
 let displayedTarget=null;
 function targetInfo(selected=null){
@@ -2230,7 +2370,7 @@ function findFriendlyMissileTarget(p,forward,preferred=null,launchDirection=forw
  return candidates.map(viable).filter(Boolean).sort((a,b)=>(1-a.aim)*15000+a.range*.04-((1-b.aim)*15000+b.range*.04))[0]??null;
 }
 function assignMissileTarget(missile,target){
- missile.drone=target?.drone;missile.boatId=target?.boat?.id;missile.unitId=target?.unit?.id;missile.assetId=target?.asset?.id;missile.intercept=target?.missile;
+ missile.vehicleId=target?.vehicle?.id;missile.drone=target?.drone;missile.boatId=target?.boat?.id;missile.unitId=target?.unit?.id;missile.assetId=target?.asset?.id;missile.intercept=target?.missile;
  missile.hadLock=Boolean(target);
 }
 function launchFriendlyMissile(p,forward,target,shooterId=null){
@@ -2316,10 +2456,42 @@ function nearestAircraft(point){
  for(const fighter of arena.fighters){if(fighter.hp<=0)continue;const range=length(sub(fighter.p,point));if(range<distance){target=fighter;distance=range;}}
  return target;
 }
+function addAircraftWreck(p,v,axes,enemy=false){
+ arena.wrecks.push({p:p.slice(),v:v.slice(),axes:axes.map(a=>a.slice()),at:clock,enemy});if(arena.wrecks.length>12)arena.wrecks.shift();
+}
+function refillWingman(){
+ if(squadSize<2||battleSettings.formation==='independent'){arena.needsWingman=false;return;}
+ const slot=arena.fighters.find(f=>f.id===0);if(!slot){spawnSquadron();arena.needsWingman=false;return;}if(slot.hp>0){arena.needsWingman=false;return;}
+ const candidates=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,pos))-length(sub(b.p,pos)));
+ if(candidates.length){
+  const next=candidates[0],id=next.id;arena.fighters[0]=next;arena.fighters[id]=slot;next.id=0;slot.id=id;next.lastLeaderYaw=null;next.nextAttackAt=clock+.3;next.task='regroup';next.joining=true;
+ }else{
+  slot.p=add(pos,localVector([650,160,1250],jetAxes(yaw,0,0)));slot.p[1]=Math.max(slot.p[1],surfaceHeight(slot.p)+160);
+  Object.assign(slot,{previous:slot.p.slice(),yaw,pitch:0,bank:0,v:scale(jetAxes(yaw,0,0)[2],-300),hp:100,deadAt:null,transferred:false,target:null,trails:[[],[]],attackUntil:0,nextTargetAt:0,nextAttackAt:clock+1,nextShotAt:clock+2,lastLeaderYaw:null,task:'regroup',joining:true});
+ }
+ arena.needsWingman=false;setToast('Другой самолёт занимает место ведомого');
+}
+function transferPlayerControl(kind='missile',contactPoint=pos){
+ const deadP=pos.slice(),deadV=scale(jetAxes(yaw,pitch,roll)[2],-speed);
+ addAircraftWreck(deadP,deadV,jetAxes(yaw,pitch,roll));addSurfaceHit({p:contactPoint.slice(),kind:kind==='water'?'water':kind==='ground'?'ground':'air'},true);
+ const next=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,deadP))-length(sub(b.p,deadP)))[0];
+ arena.missiles.forEach(m=>{if(m.hostile&&(m.targetFighter??null)===null)m.life=0;});
+ if(next){
+  pos=next.p.slice();yaw=next.yaw;pitch=next.pitch;roll=next.bank;speed=length(next.v);throttle=clamp((speed-92)/202,0,1);arena.shield=next.hp;
+  arena.missiles.forEach(m=>{if(m.targetFighter===next)m.targetFighter=null;});
+  next.hp=0;next.deadAt=clock;next.transferred=true;next.trails=[[],[]];
+ }else{placeSafeEntry(true);speed=cruiseSpeed;throttle=.6;arena.shield=100;}
+ arena.controlEpoch++;arena.needsWingman=true;arena.heat=0;arena.jammed=false;arena.playerMissiles=4;arena.hitAt=clock;
+ arena.autoFire=false;arena.queuedShotUntil=-1;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;arena.playerTarget=null;arena.autoTarget=null;
+ impact=null;paused=false;observerDelay=0;missileCamera=null;directorShot=null;camera=null;trails=[[],[]];
+ held.clear();touches.clear();mouseFiring=false;setMouseAim(null);$('pause').hidden=true;stage.classList.toggle('impact-active',false);
+ setToast(next?'Управление передано союзному самолёту':'В бой введён резервный самолёт');
+}
 function damageFighter(fighter,damage){
  if(fighter.hp<=0)return;
  fighter.hp=Math.max(0,fighter.hp-damage);
  if(!fighter.hp){
+  addAircraftWreck(fighter.p,fighter.v,jetAxes(fighter.yaw,fighter.pitch,fighter.bank));arena.needsWingman ||= fighter.id===0;
   fighter.deadAt=clock;fighter.deathP=fighter.p.slice();fighter.deathV=fighter.v.slice();
   addSurfaceHit({p:fighter.p.slice(),kind:'air'},true);burst(fighter.p,true);
  }
@@ -2332,12 +2504,13 @@ function fighterFlares(fighter){
   v:add(scale(fighter.v,.94),localVector([side*54,-18,26],axes)),life:2.05,nextTrailAt:clock,trail:[],volley});
 }
 function stepFighters(dt){
+ if(arena.needsWingman)refillWingman();
  const sharedPlayerTarget=playerIntent();
  for(const fighter of arena.fighters){
   if(fighter.hp<=0){
    if(clock-fighter.deadAt>24){
     fighter.p=add(pos,localVector([(fighter.id%2?1:-1)*(450+fighter.id*30),180,850],jetAxes(yaw,0,0)));fighter.yaw=yaw;fighter.p[1]=Math.max(fighter.p[1],clearance(fighter.p,200));
-    fighter.previous=fighter.p.slice();fighter.hp=100;fighter.deadAt=null;fighter.trails=[[],[]];fighter.target=null;fighter.attackUntil=0;fighter.nextAttackAt=clock+3;
+    fighter.previous=fighter.p.slice();fighter.hp=100;fighter.deadAt=null;fighter.transferred=false;fighter.trails=[[],[]];fighter.target=null;fighter.attackUntil=0;fighter.nextAttackAt=clock+3;
    }
    continue;
   }
@@ -2369,7 +2542,8 @@ function stepFighters(dt){
   const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<1150);
   if(threat||(urgent?.missile&&length(sub(urgent.p,leader.p))<1800&&length(sub(fighter.p,leader.p))<750))fighterFlares(fighter);
   const separation=leader?length(sub(fighter.p,leader.p)):0;
-  if(leader&&target&&combatMode()&&!arena.finished&&!threat&&clock>=(fighter.nextAttackAt??0)&&separation<(priority?5000:1500)&&range>120){
+  if(fighter.joining&&separation<500)fighter.joining=false;
+  if(leader&&target&&combatMode()&&!arena.finished&&!threat&&(!fighter.joining||urgent)&&clock>=(fighter.nextAttackAt??0)&&separation<(priority?5000:1500)&&range>120){
     fighter.attackUntil=clock+9;fighter.nextAttackAt=clock+19;
   }
   const attacking=Boolean(leader&&target&&!threat&&clock<(fighter.attackUntil??0)&&separation<(priority?5500:2300));
@@ -2426,15 +2600,18 @@ function stepFighters(dt){
   }
  }
 }
+function renderAircraftWrecks(){
+ for(const w of arena.wrecks){
+  const t=clock-w.at;
+  (w.enemy?graphics.droneWreck:graphics.wreck).forEach(({data,center},i)=>{
+   const p=add(add(w.p,scale(w.v,t*.60)),add(localVector(add(center,[(i-2)*t*10,0,0]),w.axes),[0,-t*t*11,0]));
+   if(p[1]>surfaceHeight(p)+.2)draw(data,p,jetAxes(t*(i+1)*.4,t*.3,t*(i-2)*.7).map(axis=>localVector(axis,w.axes)));
+  });
+ }
+}
 function renderFighters(){
  for(const fighter of arena.fighters){
-  if(fighter.hp<=0){
-   const t=clock-fighter.deadAt;if(t>5)continue;
-   graphics.wreck.forEach(({data,center},i)=>{
-    const p=add(add(fighter.deathP,scale(fighter.deathV,t*.65)),[center[0]+(i-2)*t*9,center[1]-t*t*12,center[2]]);
-    if(p[1]>surfaceHeight(p))draw(data,p,jetAxes(t*(i+1)*.3,t*.4,t*(i-2)));
-   });continue;
-  }
+  if(fighter.hp<=0)continue;
   if(length(sub(fighter.p,camera.eye))>quality.range)continue;
   const axes=jetAxes(fighter.yaw,fighter.pitch,fighter.bank);
   draw(graphics.jet,fighter.p,axes);draw(graphics.jetLights,fighter.p,axes,1);
@@ -2527,7 +2704,7 @@ function stepGroundDefense(){
  if(active.length>=tempo.cap)return;
  for(const unit of groundUnits){
   const state=groundState[unit.id];
-  if(!unit.battery||state.hp<=0||clock<state.armedAt||clock<(state.nextScanAt??0))continue;
+  if(!unit.battery||unit.defense==='gun'||state.hp<=0||clock<state.armedAt||clock<(state.nextScanAt??0))continue;
   state.nextScanAt=clock+.6+(unit.id%3)*.08;
   const p=add(unit.p,[0,unit.height+4,0]);
   const allies=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,p))-length(sub(b.p,p)));
@@ -2547,6 +2724,24 @@ function stepGroundDefense(){
   if(active.length>=tempo.cap)break;
  }
  if(launched){chime(233);setToast(launched>1?'Залп ПВО · '+launched+' ракет':'Пуск ракеты с земли');}
+}
+function stepFlakDefense(){
+ if(!combatMode()||arena.finished)return;
+ for(const unit of groundUnits){
+  const state=groundState[unit.id];if(!unit.battery||unit.defense!=='gun'||state.hp<=0)continue;
+  if(clock<(state.nextGunAt??0)||arena.rounds.filter(r=>r.source==='flak').length>=96)continue;
+  const p=add(unit.p,[0,3.1,0]),actor=nearestAircraft(p),target=actor?.p??pos,velocity=actor?.v??scale(jetAxes(yaw,pitch,0)[2],-speed);
+  const range=length(sub(target,p));if(range>flakRange||range<90||!samLineOfFire(p,target)){state.nextGunAt=clock+.35;continue;}
+  if(!(state.gunBurst>0)){
+   const chance={low:.12,standard:.25,high:.40}[battleSettings.sam];state.gunPrecise=Math.random()<chance;state.gunBurst=6;
+  }
+  const aim=leadDirection(p,target,velocity,1450),axes=directionAxes(aim),a=Math.random()*TAU,spread=state.gunPrecise?Math.random()*.0025:.045+Math.random()*.025;
+  const direction=norm(add(aim,add(scale(axes[0],Math.cos(a)*spread),scale(axes[1],Math.sin(a)*spread))));
+  const muzzle=add(p,scale(aim,Math.hypot(unit.width,unit.depth)*.5+2));
+  arena.rounds.push({p:muzzle,v:scale(direction,1450),life:Math.min(2.1,range/1450+.35),hostile:true,tracer:true,source:'flak',batteryId:unit.id,damage:12});
+  state.gunMuzzleUntil=clock+.065;state.gunAim=aim;state.gunBurst--;
+  state.nextGunAt=clock+(state.gunBurst>0?.09:({low:4,standard:2.8,high:1.9}[battleSettings.sam]));
+ }
 }
 function launchPlayerMissile(preferred){
   if(!canShoot()||clock<arena.nextPlayerMissileAt)return;
@@ -2581,6 +2776,10 @@ function releaseFlarePair(pair){
   }
 }
 function beginImpact(projectile,kind){
+  if(started){
+    if(kind==='drone'&&projectile.drone){const d=projectile.drone;d.charge=0;addAircraftWreck(d.p,d.v,jetAxes(d.yaw,d.pitch,d.bank),true);}
+    transferPlayerControl(kind,projectile.p);return;
+  }
   const axes=jetAxes(yaw,pitch,roll),offset=sub(projectile.p,pos);
   const surface=kind==='ground'||kind==='water';
   const crash=surface||kind==='drone';
@@ -2633,6 +2832,7 @@ function tryFlare(missile,heading,random=Math.random){
   }else setToast('Ракета продолжает преследование');
 }
 function stepMissiles(dt,previous){
+  const controlEpoch=arena.controlEpoch;
   if(pressed('KeyX')&&arena.flareVolley>0&&clock>=arena.nextFlareAt){
     arena.flarePair=(arena.flarePair+1)%3;
     releaseFlarePair(arena.flarePair);
@@ -2652,6 +2852,7 @@ function stepMissiles(dt,previous){
     return decoy.life>0;
   });
   arena.missiles=arena.missiles.filter(missile=>{
+    if(arena.controlEpoch!==controlEpoch)return missile.life>0;
     const before=missile.p, heading=norm(missile.v);
     if(missile.targetFighter?.hp<=0){burst(missile.p,true);return false;}
     if(missile.hostile)tryFlare(missile,heading);
@@ -2660,10 +2861,11 @@ function stepMissiles(dt,previous){
       missile.nextSeekAt=clock+.12;
       const acquired=findFriendlyMissileTarget(before,heading,null,missile.launchDirection);if(acquired)assignMissileTarget(missile,acquired);
     }
+    const vehicle=arena.traffic[missile.vehicleId];
     const boat=waterTraffic[missile.boatId];
     const unit=groundUnits[missile.unitId];
     const asset=portAssets[missile.assetId];
-    const target=missile.intercept?.life>0&&arena.missiles.includes(missile.intercept)?missile.intercept.p:missile.drone?.charge>0?missile.drone.p:boat&&!boat.sunk&&!fleet[boat.id].sinking?add(boat.p,[0,4,0]):
+    const target=missile.intercept?.life>0&&arena.missiles.includes(missile.intercept)?missile.intercept.p:missile.drone?.charge>0?missile.drone.p:vehicle?.hp>0?add(vehicle.p,[0,1.3,0]):boat&&!boat.sunk&&!fleet[boat.id].sinking?add(boat.p,[0,4,0]):
       unit&&groundState[unit.id].hp>0?add(unit.p,[0,unit.height*.66,0]):asset&&portState[asset.id]?.hp>0?asset.p:null;
     const sam=missile.hostile&&missile.source==='ground';
     const aircraftPosition=missile.targetFighter?.p??pos;
@@ -2689,7 +2891,7 @@ function stepMissiles(dt,previous){
     recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
     const velocity=missile.guided?Math.min(friendlyMissileSpeed,length(missile.v)+dt*260):sam?Math.min(720,length(missile.v)+dt*155):length(missile.v);
     if(missile.guided){
-      const targetVelocity=missile.intercept?.v??missile.drone?.v??boat?.velocity??[0,0,0];
+      const targetVelocity=missile.intercept?.v??missile.drone?.v??vehicle?.velocity??boat?.velocity??[0,0,0];
       if(missile.hadLock&&(!target||dot(norm(sub(target,before)),missile.launchDirection)<Math.cos(missile.maxOffAxis)))missile.guidanceLost=true;
       want=target&&!missile.guidanceLost?leadDirection(before,target,targetVelocity,velocity):heading;
       want=turnDirection(missile.launchDirection,want,missile.maxOffAxis);
@@ -2708,6 +2910,7 @@ function stepMissiles(dt,previous){
       const hit=arena.drones.find(drone=>drone.charge>0&&contacts(before,end,drone.previous,
         surface?blend(drone.previous,drone.p,surface.t):drone.p,28));
       if(hit){
+        addAircraftWreck(hit.p,hit.v??[0,0,0],jetAxes(hit.yaw??0,hit.pitch??0,hit.bank??0),true);
         hit.charge=0;
         addSurfaceHit({p:end,kind:'air'},true);
         chime(392);
@@ -2739,18 +2942,20 @@ function contacts(from,to,actorFrom,actorTo,radius){
   return length(add(offset,scale(step,t)))<radius;
 }
 function stepRounds(dt,previous){
+  const controlEpoch=arena.controlEpoch;
   const remaining=[];
   for(const round of arena.rounds){
+    if(arena.controlEpoch!==controlEpoch){remaining.push(round);continue;}
     const from=round.p;
     round.p=add(from,scale(round.v,dt));
     round.life-=dt;
     const surface=projectileSurfaceHit(from,round.p),end=surface?.end??round.p;
     if(round.hostile&&arena.fighters.some(fighter=>{
       if(fighter.hp<=0||!contacts(from,end,fighter.previous,surface?blend(fighter.previous,fighter.p,surface.t):fighter.p,16))return false;
-      damageFighter(fighter,15);burst(round.p,true);return true;
+      damageFighter(fighter,round.damage??15);burst(round.p,true);return true;
     }))continue;
     if(round.hostile&&contacts(from,end,previous,surface?blend(previous,pos,surface.t):pos,16)){
-      damagePlayer(15,'Попадание по щиту · смени курс',round,'round');
+      damagePlayer(round.damage??15,'Попадание по щиту · смени курс',round,'round');
       burst(round.p,true);
       if(impact)break;
       continue;
@@ -2762,12 +2967,13 @@ function stepRounds(dt,previous){
       if(hit){
         hit.charge--;
         burst(round.p,hit.charge>0);
-        if(!hit.charge)chime(392);
+        if(!hit.charge){addAircraftWreck(hit.p,hit.v??[0,0,0],jetAxes(hit.yaw??0,hit.pitch??0,hit.bank??0),true);chime(392);}
         continue;
       }
     }
     if(surface)projectileImpact(surface,false);
     else if(round.life>0)remaining.push(round);
+    else if(round.source==='flak')addSurfaceHit({p:round.p.slice(),kind:'air'},false);
   }
   arena.rounds=remaining;
 }
@@ -2848,6 +3054,9 @@ function autoPilot(){
     throttle:evading||range>2400?.96:range>1200?.58:.46};
 }
 function stepArena(dt,forward,previous){
+  const controlEpoch=arena.controlEpoch;
+  updateWorldTraffic(dt);
+  arena.wrecks=arena.wrecks.filter(w=>clock-w.at<7);
   arena.surfaceHits=arena.surfaceHits.filter(hit=>clock-hit.at<(hit.heavy?1.68:.73));
   arena.sparks=arena.sparks.filter(spark=>{
     spark.p=add(spark.p,scale(spark.v,dt));spark.life-=dt;
@@ -2882,11 +3091,12 @@ function stepArena(dt,forward,previous){
     }
   }
   stepFighters(dt);
-  if(intercept)stepGroundDefense();
+  if(intercept){stepGroundDefense();stepFlakDefense();}
   if(firing||clock<=arena.queuedShotUntil)fireCannon();
   stepMissiles(dt,previous);
-  if(impact)return;
+  if(impact||arena.controlEpoch!==controlEpoch)return;
   stepRounds(dt,previous);
+  if(arena.controlEpoch!==controlEpoch)return;
   arena.drones=arena.drones.filter(drone=>drone.charge>0);
   if(intercept&&!impact&&!arena.airCleared&&!arena.drones.length&&arena.nextWaveAt===null){
     arena.rounds=arena.rounds.filter(round=>!round.hostile);
@@ -2911,6 +3121,7 @@ function stepArena(dt,forward,previous){
 }
 function simulate(dt){
   if(impact)return;
+  const controlEpoch=arena.controlEpoch;
   updateWaterTraffic();
   const pilot=mode==='observe'?autoPilot():null;
   const keyboardTurn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
@@ -2941,6 +3152,7 @@ function simulate(dt){
     return;
   }
   stepArena(dt,scale(axes[2],-1),previous);
+  if(arena.controlEpoch!==controlEpoch)return;
   if(clock>=trailSample){
     trailSample=clock+.046;
     for(let i=0;i<trails.length;i++){
@@ -3026,7 +3238,7 @@ function drawMap(){
     if((wideMap&&!unit.battery&&!deploymentOpen)||groundState[unit.id].hp<=0)continue;
     const [x,y]=point(unit.p);
     if(x<5||x>w-5||y<5||y>h-5)continue;
-    map.fillStyle=unit.battery?'#ef8973':'#c9a478';
+    map.fillStyle=unit.battery?(unit.defense==='gun'?'#d6adff':'#ef8973'):'#c9a478';
     const size=unit.battery?4:2;
     map.fillRect(x-size*.5,y-size*.5,size,size);
   }
@@ -3035,8 +3247,8 @@ function drawMap(){
       const [x,y]=point([p[0],0,p[1]]);if(x<-samRange*unit||x>w+samRange*unit||y<-samRange*unit||y>h+samRange*unit)return;
       const selected=i===deploymentSelection;
       map.strokeStyle=selected?'#ffd18ba0':'#f5b18b37';map.lineWidth=selected?2:1;
-      map.beginPath();map.arc(x,y,samRange*unit,0,TAU);map.stroke();
-      map.fillStyle=selected?'#ffe2a0':'#ff947c';map.strokeStyle='#273b40';map.lineWidth=2;
+      map.beginPath();map.arc(x,y,(p[2]==='gun'?flakRange:samRange)*unit,0,TAU);map.stroke();
+      map.fillStyle=selected?'#ffe2a0':p[2]==='gun'?'#d6adff':'#ff947c';map.strokeStyle='#273b40';map.lineWidth=2;
       map.beginPath();map.arc(x,y,selected?10:8,0,TAU);map.fill();map.stroke();
       map.font='bold 10px system-ui';map.fillStyle='#13252e';map.textAlign='center';map.fillText(String(i+1),x,y+3);map.textAlign='start';
     });
@@ -3048,7 +3260,7 @@ function drawMap(){
         const valid=deploymentValid(p,moving)&&deploymentDraft.length<(moving>=0?25:24);
         map.strokeStyle=valid?'#a9f5c9':'#ff998e';map.fillStyle=valid?'#a9f5c933':'#ff998e33';map.lineWidth=2;
         map.beginPath();map.arc(x,y,10,0,TAU);map.fill();map.stroke();
-        map.lineWidth=1;map.beginPath();map.arc(x,y,samRange*unit,0,TAU);map.stroke();
+        map.lineWidth=1;map.beginPath();map.arc(x,y,(selectedDefense==='gun'?flakRange:samRange)*unit,0,TAU);map.stroke();
       }
     }
     const meters=2000/deploymentZoom,bar=meters*unit;
@@ -3073,6 +3285,7 @@ function drawMap(){
     const [x,y]=point(asset.p);
     if(x>5&&x<w-5&&y>5&&y<h-5){map.fillStyle='#e5ba81';map.fillRect(x-1.5,y-1.5,3,3);}
   }
+  map.fillStyle='#e9c687';for(const v of arena.traffic){if(v.hp<=0)continue;const [x,y]=point(v.p);if(x>4&&x<w-4&&y>4&&y<h-4)map.fillRect(x-1.5,y-1.5,3,3);}
   map.fillStyle='#80c5c6';
   for(const boat of waterTraffic){
     if(boat.sunk)continue;
@@ -3141,11 +3354,11 @@ function markLead(target,locked){
 }
 function liveDisplayTarget(){
   if(!displayedTarget)return null;
-  const {drone,boat,unit,asset,fighter}=displayedTarget;
-  if((fighter&&fighter.hp<=0)||(drone&&(drone.charge<=0||!arena.drones.includes(drone)))||
+  const {drone,boat,unit,asset,fighter,vehicle}=displayedTarget;
+  if((vehicle&&vehicle.hp<=0)||(fighter&&fighter.hp<=0)||(drone&&(drone.charge<=0||!arena.drones.includes(drone)))||
     (unit&&groundState[unit.id].hp<=0)||(boat&&fleet[boat.id].sinking)||(asset&&portState[asset.id].hp<=0))return null;
   const currentBoat=boat?waterTraffic[boat.id]:null;
-  const p=fighter?.p??drone?.p??(currentBoat?add(currentBoat.p,[0,4.7,0]):displayedTarget.p);
+  const p=vehicle?add(vehicle.p,[0,1.3,0]):fighter?.p??drone?.p??(currentBoat?add(currentBoat.p,[0,4.7,0]):displayedTarget.p);
   const range=length(sub(p,pos));
   const lead=leadDirection(pos,p,drone?.v??currentBoat?.velocity??[0,0,0],roundSpeed);
   const aim=dot(scale(jetAxes(yaw,pitch,roll)[2],-1),lead);
@@ -3200,7 +3413,7 @@ function updateHud(){
   $('cannon').textContent=arena.jammed?'Пушка остывает':arena.heat>.10?'Нагрев '+Math.round(arena.heat*100)+'%':'Пушка готова';
   $('missile-count').textContent='Ракеты ×'+arena.playerMissiles;
   const missileLock=started?findFriendlyMissileTarget(pos,scale(jetAxes(yaw,pitch,roll)[2],-1),arena.playerTarget):null;
-  $('missile-lock').textContent=missileLock?'Ракета: захват '+formatTargetRange(missileLock.range):'Ракета: наведи нос на цель · до 8 км';
+  $('missile-lock').textContent=missileLock?'Ракета: захват '+formatTargetRange(missileLock.range):'Ракета: наведи нос на цель · до 3,5 км';
   const escort=arena.fighters.find(f=>f.id===0&&battleSettings.formation!=='independent');
   $('wingman-status').hidden=!escort;
   if(escort)$('wingman-status').textContent='Ведомый: '+(escort.hp<=0?'ожидает замену':({defend:'прикрывает / перехватывает',support:'атакует твою цель',attack:'атакует',regroup:'возвращается',evade:'уклоняется',formation:'в строю'}[escort.task]??'в строю'));
@@ -3230,7 +3443,7 @@ function updateHud(){
     const {range}=active;
     const label=formatTargetRange(range);
     const activeLocked=range<cannonRange&&active.aim>(active.drone?.992:.971);
-    $('objective').textContent=active.fighter?targetName(active):active.asset?active.asset.name:active.unit?(active.unit.battery?'Батарея ПВО':active.unit.town):
+    $('objective').textContent=active.vehicle?targetName(active):active.fighter?targetName(active):active.asset?active.asset.name:active.unit?(active.unit.battery?(active.unit.defense==='gun'?'Зенитная пушка':'Батарея ПВО'):active.unit.town):
       active.boat?'Катер · корпус '+Math.round(fleet[active.boat.id].hull/8*100)+'%':`Дронов в воздухе: ${arena.drones.length}`;
     $('distance').textContent=active.drone&&active.drone.chargeUntil!==null?'Дрон готовится стрелять':activeLocked?'Цель в прицеле · '+label:
       range<cannonRange?(observing?'Автопилот наводится':'Веди прицел к жёлтой метке'):(active.boat?'До катера ':active.unit?'До цели ':'До дрона ')+label;
@@ -3519,6 +3732,7 @@ for(const button of $('touch').querySelectorAll('[data-key]')){
     button.addEventListener(type,event=>touches.delete(event.pointerId));
   }
 }
+$('deployment-defense').addEventListener('change',()=>{if(!deploymentOpen)return;selectedDefense=$('deployment-defense').value==='gun'?'gun':'sam';setDeploymentTool('place');drawMap();});
 $('scenario').addEventListener('click',openDeployment);
 $('prepare-battle').addEventListener('click',returnToPreparation);
 $('deployment-apply').addEventListener('click',()=>closeDeployment(true));
@@ -3529,7 +3743,7 @@ $('deployment-minus').addEventListener('click',()=>zoomDeployment(.5,.5,1));
 $('deployment-plus').addEventListener('click',()=>zoomDeployment(.5,.5,-1));
 $('deployment-overview').addEventListener('click',()=>{deploymentZoom=1;deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];drawMap();});
 $('sam-clear').addEventListener('click',()=>{rememberDeployment();deploymentDraft=[];deploymentSelection=-1;updateDeploymentStatus();drawMap();});
-$('sam-default').addEventListener('click',()=>{rememberDeployment();deploymentSelection=-1;deploymentDraft=defaultGroundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2]]);updateDeploymentStatus();drawMap();});
+$('sam-default').addEventListener('click',()=>{rememberDeployment();deploymentSelection=-1;deploymentDraft=defaultGroundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2],unit.defense??'sam']);updateDeploymentStatus();drawMap();});
 $('squad-size').addEventListener('change',()=>{if(!deploymentOpen||started)return;const value=Number($('squad-size').value);if(allowedSquadSizes.includes(value))draftSquadSize=value;updateDeploymentStatus();});
 for(const key of ['mode','quality','time'])$('battle-'+key).addEventListener('change',()=>{
  if(!deploymentOpen||started)return;
