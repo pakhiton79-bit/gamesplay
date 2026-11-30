@@ -46,8 +46,11 @@
 @media(max-width:700px){.top{top:max(8px,env(safe-area-inset-top))}.telemetry,.panel{top:calc(max(8px,env(safe-area-inset-top)) + 43px)}.keys .keybar{display:flex}.controls{bottom:max(8px,env(safe-area-inset-bottom))}.toast{bottom:132px}.intro{bottom:57px}.touch{bottom:53px}}
 @media(max-width:355px){.brand small{display:none}.brand strong{font-size:13px}.mark{display:none}.controls .mode{padding-inline:7px}}
 @media(max-width:375px){.actions{gap:3px}.actions .icon{min-width:31px;padding-inline:4px}#time{min-width:31px}}
-/* Observation keeps the world unobstructed; instruments remain one click away. */
-.stage.cinema-clean :is(.telemetry,.compass,.panel,.marker,.lead-marker,.missile-marker,.threat,.cursor-center,.status,.damage,.flare-reflection){display:none!important}
+/* Observation always keeps the tactical map and battle totals visible. */
+.stage.cinema-clean :is(.telemetry,.compass,.marker,.lead-marker,.missile-marker,.threat,.cursor-center,.status,.damage,.flare-reflection){display:none!important}
+.stage.cinema-clean :is(.shield,#combat-row,.objective,.stunts){display:none!important}
+.stage.observing .map{display:block}
+#allies-count{color:var(--mint);margin-top:6px;font-variant-numeric:tabular-nums}
 .stage.cinema-clean .observer-caption{border:0;background:linear-gradient(90deg,transparent,#0d1b27a8,transparent);font-size:12px;letter-spacing:.025em}
 .stage.cinema-clean .vignette{background:radial-gradient(ellipse at 50% 44%,transparent 45%,#07142066)}
 .stage.cinema-clean .keys{background:#10202b99}
@@ -127,6 +130,7 @@
         <div class="shield" id="shield"><label for="shield-meter">Щит</label><meter id="shield-meter" min="0" max="100" low="30" high="65" optimum="100" value="100">100</meter><span id="shield-value">100%</span></div>
         <div class="combat-row" id="combat-row"><span id="cannon">Пушка готова</span><span id="missile-count">Ракеты ×4</span><span id="decoy-count">ЛТЦ ∞</span><span id="wingman-status" hidden></span><span id="missile-lock"></span></div>
         <div class="combat-row" id="objective-count"></div>
+        <div class="combat-row" id="allies-count" hidden></div>
         <div class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><strong id="objective">Перехват дронов</strong><small id="distance">Пробел или клик · пушка</small></div></div>
         <div class="stunts"><div class="stunt"><span>Бочка</span><span id="roll-progress">0%</span></div><div class="stunt"><span>Мёртвая петля</span><span id="loop-progress">0%</span></div></div>
       </aside>
@@ -325,12 +329,13 @@ void main(){
     float t=-uCam.y/ray.y;
     vec2 p=uCam.xz+ray.xz*t;
     float fine=1.-smoothstep(450.,3300.,t);
+    float swellPhase=p.x*.006+p.y*.011-uTime*.52;
     float a=sin(p.x*.016+p.y*.027+uTime*1.05);
     float b=sin(p.x*-.036+p.y*.019-uTime*1.28);
     float c=sin(p.x*.087+p.y*.052+uTime*1.45);
-    vec3 n=normalize(vec3(a*.020+b*.012+c*.020*fine,1.,a*.018+b*.028+c*.022*fine));
+    vec3 n=normalize(vec3(cos(swellPhase)*.034+a*.018+b*.012+c*.020*fine,1.,cos(swellPhase)*.05+a*.018+b*.028+c*.022*fine));
     vec3 refl=reflect(ray,n);
-    float fresnel=pow(1.-max(0.,-dot(n,ray)),3.);
+    float fresnel=.02+.98*pow(1.-max(0.,-dot(n,ray)),5.);
     float glint=max(0.,dot(refl,uSun));
     float coast=0.,lagoon=0.;
     for(int i=0;i<12;i++){
@@ -349,7 +354,10 @@ void main(){
     float breakers=pow(max(0.,sin(coast*74.-uTime*1.8+noise(p*.035)*2.)),12.)*smoothstep(.22,.68,coast)*(1.-smoothstep(.85,.99,coast))*fine;
     sea+=(foam*.30+breakers*.20)*vec3(.43,.49,.43);
     vec3 reflection=mix(mix(vec3(.075,.12,.185),vec3(.35,.49,.51),uDay),horizon,pow(max(0.,dot(ray.xz,uSun.xz)),3.));
-    col=mix(sea*mix(vec3(.26,.39,.59),vec3(1.),uDay),reflection,fresnel*.64);
+    vec3 reflectedSky=mix(horizon,mix(vec3(.018,.035,.085),vec3(.17,.40,.59),uDay),smoothstep(0.,.8,refl.y));
+    float reflectedCloud=smoothstep(.48,.72,noise((p+refl.xz*1200.)*.0012+vec2(uTime*.008,0.)))*fine;
+    reflection=mix(reflectedSky,mix(vec3(.12,.16,.24),vec3(.75,.80,.80),uDay),reflectedCloud*.38);
+    col=mix(sea*mix(vec3(.26,.39,.59),vec3(.88,.97,.95),uDay),reflection,fresnel*.88);
     float moonglint=max(0.,dot(refl,uMoon));
     col+=vec3(.43,.61,.94)*(pow(moonglint,51.)*.13+pow(moonglint,275.)*.38)*(1.-uDay);
     col+=vec3(1.,mix(.93,.68,uWarm),mix(.76,.40,uWarm))*(pow(glint,55.)*.19+pow(glint,310.)*.73)*(1.+detail*.32)*smoothstep(-.07,.14,uSun.y);
@@ -363,11 +371,13 @@ attribute vec3 aPosition,aNormal;
 attribute vec4 aColor;
 uniform vec3 uOrigin,uAxisX,uAxisY,uAxisZ,uCam,uRight,uUp,uForward;
 uniform vec2 uLens;
+uniform float uSceneTime,uMode;
 varying vec3 vWorld,vNormal;
 varying vec4 vColor;
 varying float vDepth;
 void main(){
   vec3 p=uOrigin+uAxisX*aPosition.x+uAxisY*aPosition.y+uAxisZ*aPosition.z;
+  if(uMode>5.5){float leaf=smoothstep(.93,1.,aColor.a);p.x+=sin(uSceneTime*1.2+p.z*.055+p.x*.019)*leaf*.55;p.z+=cos(uSceneTime*.8+p.x*.043)*leaf*.28;}
   vec3 d=p-uCam;
   float z=dot(d,uForward);
   gl_Position=vec4(dot(d,uRight)/uLens.x,dot(d,uUp)/uLens.y,z*1.000006-0.60,z);
@@ -397,7 +407,7 @@ void main(){
   float lambert=max(0.,dot(n,light));
   float spec=pow(max(0.,dot(n,normalize(light+normalize(uCam-vWorld)))),28.);
   vec3 material=vColor.rgb;
-  if(uMode>3.5){
+  if(uMode>3.5&&uMode<4.5){
     float distanceToShore=vColor.a,breakup=terrainNoise(vWorld.xz*.075);
     float phase=distanceToShore*19.-uSceneTime*1.35+breakup*.9;
     float pulse=pow(max(0.,sin(phase)),9.);
@@ -417,6 +427,7 @@ void main(){
     float wide=terrainNoise(vWorld.xz*.0038),detail=terrainNoise(vWorld.xz*.042);
     float rock=1.-smoothstep(.52,.90,n.y),grass=smoothstep(.015,.085,material.g-material.r)*(1.-rock);
     float strata=sin(vWorld.y*.16+wide*7.+detail*2.1);
+    if(rock>.2&&vDepth<1800.){float vertical=terrainNoise(vWorld.xy*.09)*abs(n.z)+terrainNoise(vWorld.zy*.09)*abs(n.x);material*=1.+(vertical-.45)*rock*close*.34;}
     material*=.80+wide*.32+(detail-.5)*.27*close+strata*rock*.12*close;
     material=mix(material,material*vec3(1.14,.88,.68),smoothstep(.46,.72,wide)*grass*.34);
     if(vDepth<1800.){
@@ -527,6 +538,7 @@ function buildJet(lights=[]){
 }
 function islandHeight(x,z,island){
  let h=rawIslandHeight(x,z,island);
+ if(island[4]>100&&h>30){const ridges=Math.sin(x*.013+Math.sin(z*.007)*1.7)*Math.cos(z*.016-x*.003),cuts=Math.sin(x*.039+z*.021)*Math.sin(z*.031);h+=smooth(30,150,h)*(ridges*9+cuts*3);}
  const base=island.airbase;
  if(base){const edge=Math.max(Math.abs(x-base.x)/610,Math.abs(z-base.z)/185);h=mix(base.y,h,smooth(.90,1.12,edge));}
  return h;
@@ -651,6 +663,29 @@ function appendVegetation(out,island){
     }
     placed++;
   }
+}
+function buildForestChunks(island){
+ const chunks=new Map(),[cx,cz,rx,rz,,profile]=island;if(profile==='volcano')return [];
+ let seed=(Math.trunc(cx*91+cz*73)>>>0)||19;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ let count=0;
+ for(let attempt=0;attempt<1800&&count<(profile==='atoll'?80:370);attempt++){
+  const x=cx+(random()*2-1)*rx*.95,z=cz+(random()*2-1)*rz*.95,y=islandHeight(x,z,island);
+  const patch=Math.sin(x*.005+Math.sin(z*.003)*2)+Math.cos(z*.006);
+  if(y<5||y>island[4]*.78||patch<-.6||Math.abs(islandHeight(x+8,z,island)-y)>7||Math.abs(islandHeight(x,z+8,island)-y)>7)continue;
+  if(island.airbase&&Math.abs(x-island.airbase.x)<690&&Math.abs(z-island.airbase.z)<230)continue;
+  if(groundUnits.some(u=>Math.hypot(x-u.p[0],z-u.p[2])<Math.max(u.width,u.depth)+10)||settlements.some(t=>Math.hypot(x-t.x,z-t.z)<210))continue;
+  const key=Math.floor((x-cx+rx)/(rx*.5))+','+Math.floor((z-cz+rz)/(rz*.5));let chunk=chunks.get(key);
+  if(!chunk){chunk={p:[x,y,z],near:[],far:[]};chunks.set(key,chunk);}
+  const palm=profile==='atoll'||(profile==='harbor'&&y<30),broad=!palm&&random()>.60,h=9+random()*17,r=h*(broad?.29:.22),tone=.82+random()*.32;
+  const leaf=scale(rgba(broad?0x456c42:0x305b46).slice(0,3),tone).concat(1),shade=scale(leaf.slice(0,3),.74).concat(1);
+  const trunk=rgba(0x675b46,.91);blockMesh(chunk.near,x,y,z,.55,h*.64,.55,trunk);
+  const crown=(out,level,radius,height,sides)=>{for(let k=0;k<sides;k++){const a=k*TAU/sides,b=(k+1)*TAU/sides;triangle(out,[x+Math.cos(a)*radius,y+level,z+Math.sin(a)*radius],[x+Math.cos(b)*radius,y+level,z+Math.sin(b)*radius],[x,y+level+height,z],k%2?leaf:shade);}};
+  if(palm){for(let k=0;k<6;k++){const a=k*TAU/6;triangle(chunk.near,[x,y+h,z],[x+Math.cos(a-.24)*r*1.8,y+h*.72,z+Math.sin(a-.24)*r*1.8],[x+Math.cos(a+.24)*r*1.8,y+h*.72,z+Math.sin(a+.24)*r*1.8],leaf);}}
+  else if(broad){crown(chunk.near,h*.46,r,h*.54,7);crown(chunk.near,h*.38,r*.72,h*.34,7);}
+  else for(let k=0;k<3;k++)crown(chunk.near,h*(.24+k*.17),r*(1-k*.21),h*.43,6);
+  crown(chunk.far,h*.30,r,h*.70,4);count++;
+ }
+ return [...chunks.values()].map(c=>({p:c.p,near:buffer(c.near),far:buffer(c.far)}));
 }
 function appendShoreRocks(out,island,data){
  const used=new Set();let placed=0;
@@ -1335,10 +1370,10 @@ function initializeGraphics(){
   return {
     sky,mesh,screen,terrain:islands.map(island=>{
       const trees=[];
-      appendVegetation(trees,island);
+
       const geometry=[1.65,.65,.32].map(detail=>buildTerrain([island],detail));
       appendShoreRocks(trees,island,geometry[1]);
-      return {island,levels:geometry.map(buffer),coast:buffer(buildCoastline(island,geometry[1])),trees:buffer(trees)};
+      return {island,levels:geometry.map(buffer),coast:buffer(buildCoastline(island,geometry[1])),trees:buffer(trees),forest:buildForestChunks(island)};
     }),
     ports,cars:[buffer(buildCar('fuel',0xc7873e)),buffer(buildCar('truck',0x587d85)),buffer(buildCar('car',0xa34e43)),buffer(buildCar('car',0x769385))],townLighting:buildTownLighting(),ground:makeGroundMeshes(),powerPlant:buffer(buildPowerDetails()),
     runwayDamage:buffer(buildRunwayDamage()),windRotor:buffer(buildWindRotor()),roads:buffer(buildTownRoads()),
@@ -1381,6 +1416,7 @@ let directorShot=null,directorUntil=0,directorSequence=0;
 function syncInstruments(){
   const clean=mode==='observe'&&cleanView&&!wideMap&&!deploymentOpen;
   stage.classList.toggle('cinema-clean',clean);
+  stage.classList.toggle('observing',mode==='observe'&&started&&!deploymentOpen);
   $('instruments').setAttribute('aria-pressed',!cleanView);
   $('instruments').setAttribute('aria-label',cleanView?'Показать приборы':'Скрыть приборы');
 }
@@ -2035,7 +2071,7 @@ function render(axes){
     const hit=flashes[i];gl.uniform4fv(mesh.u[name],hit?[...hit.p,2.1*Math.exp(-(clock-hit.at)*7)]:[0,0,0,0]);
   }
   const lowGpu=qualityIndex===0&&renderScale<.77?.67:1;
-  for(const {island,levels,trees} of terrain){
+  for(const {island,levels,trees,forest} of terrain){
     const delta=[island[0]-camera.eye[0],-camera.eye[1],island[1]-camera.eye[2]];
     const reach=Math.max(island[2],island[3])+island[4];
     const distance=Math.max(0,length(delta)-reach);
@@ -2043,6 +2079,7 @@ function render(axes){
       const level=distance<quality.near*lowGpu?0:distance<quality.mid*lowGpu?1:2;
       draw(levels[level],[0,0,0],identity,2);
       if(trees.count&&distance<quality.trees*lowGpu)draw(trees,[0,0,0],identity);
+      for(const chunk of forest){const d=length(sub(chunk.p,camera.eye));if(d>quality.trees*lowGpu||dot(sub(chunk.p,camera.eye),camera.forward)<-850)continue;draw(d<Math.min(quality.near*lowGpu,1800)?chunk.near:chunk.far,[0,0,0],identity,6);}
     }
   }
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -3678,7 +3715,10 @@ function updateHud(){
   $('count').textContent=deploymentOpen?'Редактор сценария':intercept?(arena.airCleared?'Зачистка':`Волна ${arena.wave+1} / ${waveSizes.length}`):'Свободно';
   const left=objectivesLeft();
   $('objective-count').hidden=!intercept||!started;
-  markerText($('objective-count'),`Воздух ${left.air} · Море ${left.ships} · Земля ${left.ground}`);
+  markerText($('objective-count'),`${observing?'Целей осталось: '+(left.air+left.ships+left.ground)+' · ':''}Воздух ${left.air} · Море ${left.ships} · Земля ${left.ground}`);
+  const alliesAlive=arena.fighters.filter(f=>f.hp>0).length,teamAlive=alliesAlive+(arena.shield>0?1:0);
+  $('allies-count').hidden=!observing||!started;
+  markerText($('allies-count'),`Союзники: ${alliesAlive} · Свои самолёты: ${teamAlive} / ${squadSize}`);
   $('observer-caption').hidden=(!observing&&!missileCamera)||paused;
   if(missileCamera)markerText($('observer-caption'),'Камера ракеты · J — вернуться');
   else if(observing)markerText($('observer-caption'),inFreeCamera()?
