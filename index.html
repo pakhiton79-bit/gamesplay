@@ -113,7 +113,7 @@
             <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
             <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
             <label for="battle-time">Время начала<select id="battle-time"><option value="0">Рассвет</option><option value="1">День</option><option value="2">Закат</option><option value="3">Ночь</option></select></label>
-            <label for="squad-size">Свои истребители<select id="squad-size"><option value="1">1 · только игрок</option><option value="2">2 · двойка</option><option value="3" selected>3 самолёта</option><option value="4">4 самолёта</option><option value="5">5 самолётов</option><option value="6">6 самолётов</option><option value="8">8 самолётов</option><option value="10">10 самолётов</option><option value="12">12 самолётов</option><option value="16">16 самолётов</option><option value="20">20 самолётов</option><option value="24">24 самолётов</option><option value="32">32 самолётов</option><option value="40">40 самолётов</option><option value="48">48 самолётов</option></select></label>
+            <label for="squad-size">Свои истребители<select id="squad-size"><option value="1">1 · только игрок</option><option value="2">2 · двойка</option><option value="3" selected>3 самолёта</option><option value="4">4 самолёта</option><option value="5">5 самолётов</option><option value="6">6 самолётов</option><option value="8">8 самолётов</option><option value="10">10 самолётов</option><option value="12">12 самолётов</option><option value="16">16 самолётов</option><option value="20">20 самолётов</option><option value="24">24 самолётов</option><option value="32">32 самолётов</option><option value="40">40 самолётов</option><option value="48">48 самолётов</option><option value="64">64 самолётов</option><option value="80">80 самолётов</option><option value="96">96 самолётов</option><option value="128">128 самолётов</option></select></label>
             <label for="battle-formation">Построение<select id="battle-formation"><option value="pair">Ведомый с игроком</option><option value="pairs">Вся группа по парам</option><option value="independent">Все самостоятельно</option></select></label>
             <label for="battle-spacing">Интервал в паре<select id="battle-spacing"><option value="70">Плотный · 70 м</option><option value="130" selected>Обычный · 130 м</option><option value="220">Свободный · 220 м</option></select></label>
             <label for="battle-role">Приоритет союзников<select id="battle-role"><option value="mixed">Смешанные цели</option><option value="air">Прикрытие от авиации</option><option value="ground">Удары по земле и флоту</option></select></label>
@@ -347,7 +347,7 @@ void main(){
     sea+=vec3(.09,.15,.147)*(a*.15+b*.12+swell*.16+(detail-.5)*.45*fine);
     float foam=smoothstep(.43,.79,coast)*smoothstep(.87,.99,swell)*smoothstep(.35,.72,noise(p*.019))*fine;
     float breakers=pow(max(0.,sin(coast*74.-uTime*1.8+noise(p*.035)*2.)),12.)*smoothstep(.22,.68,coast)*(1.-smoothstep(.85,.99,coast))*fine;
-    sea+=(foam*.65+breakers*.7)*vec3(.43,.49,.43);
+    sea+=(foam*.30+breakers*.20)*vec3(.43,.49,.43);
     vec3 reflection=mix(mix(vec3(.075,.12,.185),vec3(.35,.49,.51),uDay),horizon,pow(max(0.,dot(ray.xz,uSun.xz)),3.));
     col=mix(sea*mix(vec3(.26,.39,.59),vec3(1.),uDay),reflection,fresnel*.64);
     float moonglint=max(0.,dot(refl,uMoon));
@@ -397,15 +397,40 @@ void main(){
   float lambert=max(0.,dot(n,light));
   float spec=pow(max(0.,dot(n,normalize(light+normalize(uCam-vWorld)))),28.);
   vec3 material=vColor.rgb;
+  if(uMode>3.5){
+    float distanceToShore=vColor.a,breakup=terrainNoise(vWorld.xz*.075);
+    float phase=distanceToShore*19.-uSceneTime*1.35+breakup*.9;
+    float pulse=pow(max(0.,sin(phase)),9.);
+    float foam=pulse*(1.-smoothstep(.18,.78,distanceToShore))*(.55+.45*breakup);
+    float lace=smoothstep(.52,.78,breakup+sin(uSceneTime*.9+vWorld.x*.03)*.08)*(1.-smoothstep(.04,.24,distanceToShore));
+    vec3 water=mix(vec3(.15,.47,.41),vec3(.065,.29,.32),smoothstep(0.,1.,distanceToShore));
+    water*=mix(vec3(.20,.32,.49),vec3(.92,1.,.96),uDay);
+    vec3 color=mix(water,mix(vec3(.25,.36,.48),vec3(.87,.94,.88),uDay),clamp(foam*.78+lace*.45,0.,.9));
+    float fog=1.-exp(-max(0.,vDepth)*.00013);
+    vec3 haze=mix(vec3(.08,.115,.202),mix(vec3(.70,.78,.78),vec3(.91,.61,.47),uWarm),uDay);
+    color=mix(color,haze,fog);
+    float opacity=smoothstep(0.,.025,distanceToShore)*(1.-smoothstep(.60,1.,distanceToShore))*.87;
+    gl_FragColor=vec4(color,opacity*uOpacity);return;
+  }
   if(uMode>1.5&&uMode<2.5){
-    float close=1.-smoothstep(450.,2500.,vDepth);
-    float wide=terrainNoise(vWorld.xz*.008);
-    float detail=terrainNoise(vWorld.xz*.064);
-    float rock=1.-smoothstep(.42,.88,n.y);
-    float grain=sin(vWorld.y*.23+wide*10.+detail*1.6)*rock*close;
-    material*=.90+wide*.21+(detail-.5)*.25*close+grain*.055;
-    material=mix(material,material*vec3(1.04,1.04,.94),smoothstep(-.4,7.,vWorld.y)*(1.-smoothstep(9.,24.,vWorld.y)));
-    spec*=mix(.22,.52,rock);
+    float close=1.-smoothstep(500.,2200.,vDepth),micro=1.-smoothstep(180.,800.,vDepth);
+    float wide=terrainNoise(vWorld.xz*.0038),detail=terrainNoise(vWorld.xz*.042);
+    float rock=1.-smoothstep(.52,.90,n.y),grass=smoothstep(.015,.085,material.g-material.r)*(1.-rock);
+    float strata=sin(vWorld.y*.16+wide*7.+detail*2.1);
+    material*=.80+wide*.32+(detail-.5)*.27*close+strata*rock*.12*close;
+    material=mix(material,material*vec3(1.14,.88,.68),smoothstep(.46,.72,wide)*grass*.34);
+    if(vDepth<1800.){
+      float granular=terrainNoise(vWorld.xz*.72),clumps=terrainNoise(vWorld.xz*.19);
+      material*=1.+(granular-.5)*micro*.22+(clumps-.5)*close*.18;
+      vec3 bump=vec3(sin(vWorld.x*.75+clumps*5.),0.,cos(vWorld.z*.84+granular*5.));
+      n=normalize(n+bump*micro*(.05+rock*.09));
+      lambert=max(0.,dot(n,light));
+    }
+    float beach=(1.-smoothstep(7.,27.,vWorld.y))*smoothstep(.55,.92,n.y);
+    float wet=(1.-smoothstep(.55,2.5+sin(uSceneTime*.6+vWorld.x*.013)*.25,vWorld.y))*beach;
+    material=mix(material,material*vec3(.64,.72,.71),wet);
+    material+=vec3(.035,.027,.012)*beach*(detail-.3);
+    spec=pow(max(0.,dot(n,normalize(light+normalize(uCam-vWorld)))),mix(12.,52.,wet))*mix(.10,.65,wet);
   }
   float cloudShadow=mix(.72,1.,smoothstep(.30,.68,terrainNoise(vWorld.xz*.00065+vec2(uSceneTime*.002,0.))));
   vec3 ambient=mix(vec3(.12,.21,.38),vec3(.53,.64,.73),uDay)*(.48+.22*max(n.y,0.));
@@ -580,6 +605,25 @@ function buildTerrain(terrainIslands=islands,detail=1){
   }
   return out;
 }
+function buildCoastline(island,data){
+ const edges=[],normals=new Map();const key=p=>p[0].toFixed(2)+','+p[2].toFixed(2);
+ for(let i=0;i<data.length;i+=30){
+  const tri=[data.slice(i,i+10),data.slice(i+10,i+20),data.slice(i+20,i+30)];
+  for(let j=0;j<3;j++){
+   const a=tri[j],b=tri[(j+1)%3];if(Math.abs(a[1]-.015)>.00001||Math.abs(b[1]-.015)>.00001||length(sub(a.slice(0,3),b.slice(0,3)))<.15)continue;
+   const middle=blend(a,b,.5),t=norm([b[0]-a[0],0,b[2]-a[2]]);let n=[-t[2],0,t[0]];
+   if(islandHeight(middle[0]+n[0]*3,middle[2]+n[2]*3,island)>islandHeight(middle[0]-n[0]*3,middle[2]-n[2]*3,island))n=scale(n,-1);
+   edges.push({a,b,n});for(const p of [a,b]){const k=key(p);normals.set(k,add(normals.get(k)??[0,0,0],n));}
+  }
+ }
+ const out=[],rows=[0,.15,.4,.72,1];
+ for(const {a,b,n}of edges){
+  const vertex=(p,t)=>{let normal=norm(normals.get(key(p))??n),width=42;
+   while(width>5&&islandHeight(p[0]+normal[0]*width,p[2]+normal[2]*width,island)>0)width*=.5;
+   return [p[0]+normal[0]*width*t,.055,p[2]+normal[2]*width*t,0,1,0,.13,.45,.40,t];};
+  for(let i=0;i<rows.length-1;i++){const p=vertex(a,rows[i]),q=vertex(b,rows[i]),r=vertex(a,rows[i+1]),t=vertex(b,rows[i+1]);out.push(...p,...r,...q,...q,...r,...t);}
+ }return out;
+}
 function appendVegetation(out,island){
   const [cx,cz,rx,rz,,profile]=island;
   if(profile==='volcano')return;
@@ -607,6 +651,19 @@ function appendVegetation(out,island){
     }
     placed++;
   }
+}
+function appendShoreRocks(out,island,data){
+ const used=new Set();let placed=0;
+ for(let i=0;i<data.length&&placed<28;i+=10){
+  if(Math.abs(data[i+1]-.015)>.00001)continue;
+  const x=data[i],z=data[i+2],key=Math.round(x/14)+','+Math.round(z/14);if(used.has(key))continue;used.add(key);
+  const seed=Math.abs(Math.sin(x*1.731+z*.917)*43758.5453)%1;if(seed>.25)continue;
+  const inward=norm([islandHeight(x+2,z,island)-islandHeight(x-2,z,island),0,islandHeight(x,z+2,island)-islandHeight(x,z-2,island)]);
+  const p=add([x,0,z],scale(inward,4+seed*28)),h=islandHeight(p[0],p[2],island);if(h<.3||h>20)continue;
+  const radius=1.2+seed*8,top=[p[0]+radius*.15,h+radius*.75,p[2]-radius*.2],colors=[rgba(0x677269),rgba(0x7a7d6e),rgba(0x4e5c57)];
+  for(let k=0;k<7;k++){const a=k*TAU/7,b=(k+1)*TAU/7;triangle(out,top,[p[0]+Math.cos(a)*radius,h-.2,p[2]+Math.sin(a)*radius*.7],[p[0]+Math.cos(b)*radius,h-.2,p[2]+Math.sin(b)*radius*.7],colors[k%3]);}
+  placed++;
+ }
 }
 const landmarks=[
   {name:'Маяк',x:-440,z:-535},
@@ -1012,7 +1069,7 @@ let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=cruiseSpeed, thro
 let wideMap=false,lastCoastEye=null;
 const defaultBattleSettings={formation:'pair',spacing:130,role:'mixed',air:'standard',sam:'standard'};
 let battleSettings={...defaultBattleSettings},draftBattleSettings={...defaultBattleSettings};
-const allowedSquadSizes=[1,2,3,4,5,6,8,10,12,16,20,24,32,40,48];
+const allowedSquadSizes=[1,2,3,4,5,6,8,10,12,16,20,24,32,40,48,64,80,96,128];
 let squadSize=3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=3,deploymentWasPaused=false,deploymentWasWide=false;
 let selectedDefense='sam';
 let deploymentTool='place',deploymentSelection=-1,deploymentHover=null,deploymentPointer=null,deploymentHistory=[];
@@ -1279,12 +1336,14 @@ function initializeGraphics(){
     sky,mesh,screen,terrain:islands.map(island=>{
       const trees=[];
       appendVegetation(trees,island);
-      return {island,levels:[1.35,.65,.32].map(detail=>buffer(buildTerrain([island],detail))),trees:buffer(trees)};
+      const geometry=[1.65,.65,.32].map(detail=>buildTerrain([island],detail));
+      appendShoreRocks(trees,island,geometry[1]);
+      return {island,levels:geometry.map(buffer),coast:buffer(buildCoastline(island,geometry[1])),trees:buffer(trees)};
     }),
     ports,cars:[buffer(buildCar('fuel',0xc7873e)),buffer(buildCar('truck',0x587d85)),buffer(buildCar('car',0xa34e43)),buffer(buildCar('car',0x769385))],townLighting:buildTownLighting(),ground:makeGroundMeshes(),powerPlant:buffer(buildPowerDetails()),
     runwayDamage:buffer(buildRunwayDamage()),windRotor:buffer(buildWindRotor()),roads:buffer(buildTownRoads()),
     boat:buffer(buildBoat()),shipGun:buffer(buildShipGun()),birds:buildBirds(),
-    jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
+    jetProxy:buffer(buildAircraftProxy()),jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     drone:buffer(droneBody),droneLights:buffer(droneLights),droneWreck:buildWreck(droneBody,droneLights),
     round:buffer(buildBolt(0xe5c9a1,.53,19)), tracer:buffer(buildBolt(0xffdfaa,.71,30)),
     enemyTracer:buffer(buildBolt(0xffa071,.72,24)),flakTracer:buffer(buildBolt(0xffd58b,.6,22)),
@@ -1729,9 +1788,11 @@ function renderEffects(){
    for(const lamps of graphics.townLighting){if(!townPowered(lamps.town))continue;for(const p of lamps.points)if(length(sub(p,camera.eye))<1700)renderGlare(graphics.whiteGlare,p,1.6,(.6-light.day)*.55);}
   }
   const aircraft=[...(arena.shield>0?[{p:pos,yaw,pitch,bank:roll,power:throttle}]:[]),...arena.fighters.filter(f=>f.hp>0).map(f=>({...f,power:length(f.v)>250?.95:.62}))];
-  if(!impact)for(const jet of aircraft){
+  aircraft.sort((a,b)=>length(sub(a.p,camera.eye))-length(sub(b.p,camera.eye)));
+  if(!impact)for(const [rank,jet]of aircraft.entries()){
     if(length(sub(jet.p,camera.eye))>4400)continue;
     const axes=jetAxes(jet.yaw,jet.pitch,jet.bank);
+    if(rank>=(qualityIndex===1?20:36)){renderGlare(graphics.engineGlow,add(jet.p,scale(axes[2],7)),1.6,.25);continue;}
     const aft=norm(sub(camera.eye,jet.p)),visibility=smooth(-.2,.5,dot(aft,axes[2]));
     for(const side of [-1,1]){
       const p=add(jet.p,localVector([side*1.12,-.14,7.1],axes));
@@ -1742,8 +1803,8 @@ function renderEffects(){
     }
   }
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-  for(const fighter of arena.fighters){
-    if(fighter.hp<=0||length(sub(fighter.p,camera.eye))>5500)continue;
+  const trailAircraft=arena.fighters.filter(f=>f.hp>0&&length(sub(f.p,camera.eye))<3000).sort((a,b)=>length(sub(a.p,camera.eye))-length(sub(b.p,camera.eye))).slice(0,qualityIndex===1?20:36);
+  for(const fighter of trailAircraft){
     for(const trail of fighter.trails)renderTrail(trail,3.5,[.74,.85,.91],.34,.38,.16);
   }
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
@@ -1980,10 +2041,13 @@ function render(axes){
     const distance=Math.max(0,length(delta)-reach);
     if(distance<quality.range&&dot(delta,camera.forward)>-reach){
       const level=distance<quality.near*lowGpu?0:distance<quality.mid*lowGpu?1:2;
-      draw(levels[level],[0,0,0],identity,level===2?0:2);
+      draw(levels[level],[0,0,0],identity,2);
       if(trees.count&&distance<quality.trees*lowGpu)draw(trees,[0,0,0],identity);
     }
   }
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  for(const {island,coast}of terrain){if(Math.hypot(island[0]-camera.eye[0],island[1]-camera.eye[2])<quality.mid+Math.max(island[2],island[3]))draw(coast,[0,0,0],identity,4);}
+  gl.depthMask(true);gl.disable(gl.BLEND);
   graphics.ports.forEach((mesh,i)=>{
     const state=portState[i],asset=portAssets[i];
     if(mesh.airfield?.count)draw(mesh.airfield,[0,0,0],identity);
@@ -2561,6 +2625,7 @@ function formationLeader(fighter){
  if(fighter.id!==0&&(battleSettings.formation!=='pairs'||fighter.id%2!==0))return null;
  const lead=fighter.id===0?null:arena.fighters[fighter.id-1];
  if(lead?.hp>0)return {p:lead.p,v:lead.v,yaw:lead.yaw,pitch:lead.pitch,aircraft:lead};
+ if(fighter.id!==0)return null;
  return {p:pos,v:scale(jetAxes(yaw,pitch,0)[2],-speed),yaw,pitch,aircraft:null};
 }
 function formationSlot(fighter,leader,at=clock){
@@ -2589,7 +2654,7 @@ function spawnSquadron(){
   const a=id*2.39996,radius=id<7?350+id*85:Math.min(1800,350+id*32),p=add(pos,localVector([Math.cos(a)*radius,80+Math.min(id,7)*35,Math.sin(a)*radius],jetAxes(yaw,0,0)));
   p[1]=Math.max(p[1],clearance(p,180));
   return {id,p,previous:p.slice(),v:scale(jetAxes(yaw+id*.15,0,0)[2],-210),yaw:yaw+id*.15,pitch:0,bank:0,hp:100,deadAt:null,
-   target:null,nextTargetAt:0,attackUntil:0,nextAttackAt:clock+2+id*1.2,firedAt:-Infinity,nextShotAt:clock+3+id*1.8,nextRoundAt:0,nextFlareAt:0,trails:[[],[]],sampleAt:0};
+   target:null,nextTargetAt:0,attackUntil:0,nextAttackAt:clock+2+(id%8)*.4,firedAt:-Infinity,nextShotAt:clock+3+(id%12)*.35,nextRoundAt:0,nextFlareAt:0,trails:[[],[]],sampleAt:0};
  });
  alignSquadron();
 }
@@ -2669,7 +2734,7 @@ function stepFighters(dt){
    fighter.nextTargetAt=clock+1.4;
   }
   let target=resolveCombatTarget(fighter.target);
-  const patrol=add(pos,[Math.cos(clock*.02+fighter.id*2)*1200,220+fighter.id*60,Math.sin(clock*.02+fighter.id*2)*1200]);
+  const patrol=add(pos,[Math.cos(clock*.02+fighter.id*2)*1200,220+Math.min(fighter.id,7)*60,Math.sin(clock*.02+fighter.id*2)*1200]);
   let delta=sub(target?.p??patrol,fighter.p);
   const range=length(delta);
   const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<1150);
@@ -2694,12 +2759,16 @@ function stepFighters(dt){
   let course=Math.atan2(delta[0],-delta[2]),climb=clamp(Math.atan2(delta[1],Math.hypot(delta[0],delta[2])),-.35,.42);
   if((!following&&range<(target?.missile?70:target?.drone?300:620))||threat){course=fighter.yaw+(fighter.id%2?1:-1)*1.12;climb=Math.max(climb,.20);}
   const nose=scale(jetAxes(fighter.yaw,fighter.pitch,0)[2],-1);
-  const terrainPitch=Math.max(...[140,360,700,1100].map(d=>Math.atan2(clearance(add(fighter.p,scale(nose,d)),140)-fighter.p[1],d)));
+  if(squadSize<=48||clock>=(fighter.nextTerrainAt??0)||fighter.terrainPitch==null){fighter.terrainPitch=Math.max(...[140,360,700,1100].map(d=>Math.atan2(clearance(add(fighter.p,scale(nose,d)),140)-fighter.p[1],d)));fighter.nextTerrainAt=clock+.10;}
+  const terrainPitch=fighter.terrainPitch;
   climb=Math.max(climb,clamp(terrainPitch,-.4,.55));
   let turn=clamp(angle(course-fighter.yaw)*(following?3.6:urgent?2.8:2.0),following?-1.55:urgent?-1.35:-1.0,following?1.55:urgent?1.35:1.0);
-  for(const other of arena.fighters){if(other===fighter||other.hp<=0)continue;
-   const apart=sub(fighter.p,other.p);if(length(apart)<(following?48:190))turn+=clamp(angle(Math.atan2(apart[0],-apart[2])-fighter.yaw),-.45,.45);
-  }
+  if(squadSize<=48||clock>=(fighter.nextSeparationAt??0)||fighter.separationTurn==null){
+   fighter.separationTurn=0;
+   for(const other of arena.fighters){if(other===fighter||other.hp<=0)continue;
+    const apart=sub(fighter.p,other.p);if(length(apart)<(following?48:190))fighter.separationTurn+=clamp(angle(Math.atan2(apart[0],-apart[2])-fighter.yaw),-.45,.45);
+   }fighter.nextSeparationAt=clock+.10;
+  }turn+=fighter.separationTurn;
   fighter.yaw=angle(fighter.yaw+turn*dt);fighter.bank=mix(fighter.bank,-turn*.9,1-Math.exp(-dt*4));
   fighter.pitch=mix(fighter.pitch,climb,1-Math.exp(-dt*3));
   const pace=following?formationPace:threat?284:attacking?Math.max(230,Math.min(295,length(leader.v)+35)):range>2500?258:212;
@@ -2722,7 +2791,7 @@ function stepFighters(dt){
    const clear=[.2,.4,.6,.8,.94].every(t=>{const p=blend(muzzle,target.p,t);return p[1]>surfaceHeight(p)+3;});
    if(clear){
     launchFriendlyMissile(muzzle,direction,target,fighter.id);
-    fighter.nextShotAt=clock+8+fighter.id*.45;fighter.firedAt=clock;
+    fighter.nextShotAt=clock+8+(fighter.id%8)*.45;fighter.firedAt=clock;
     if(attacking){fighter.attackUntil=Math.min(fighter.attackUntil,clock+1.5);fighter.nextAttackAt=clock+12;}
    }
   }
@@ -2747,7 +2816,8 @@ function renderFighters(){
   if(fighter.hp<=0)continue;
   if(length(sub(fighter.p,camera.eye))>quality.range)continue;
   const axes=jetAxes(fighter.yaw,fighter.pitch,fighter.bank);
-  draw(graphics.jet,fighter.p,axes);draw(graphics.jetLights,fighter.p,axes,1);
+  const detailed=length(sub(fighter.p,camera.eye))<Math.min(quality.near,2200);
+  draw(detailed?graphics.jet:graphics.jetProxy,fighter.p,axes);if(detailed)draw(graphics.jetLights,fighter.p,axes,1);
  }
 }
 
@@ -2879,20 +2949,25 @@ function stepGroundDefense(){
  if(launched){chime(233);setToast(launched>1?'Залп ПВО · '+launched+' ракет':'Пуск ракеты с земли');}
 }
 function shipGunMounts(){
- const mounts=waterTraffic.filter(b=>!b.sunk&&!fleet[b.id].sinking).map(b=>({id:'boat:'+b.id,p:add(b.p,localVector([0,11,-38],jetAxes(b.yaw,0,b.roll))),state:fleet[b.id]}));
- for(const a of portAssets)if(a.ship&&portState[a.id].hp>0)mounts.push({id:'dock:'+a.id,p:add(a.p,[0,10,0]),state:portState[a.id]});
+ const mounts=waterTraffic.filter(b=>!b.sunk&&!fleet[b.id].sinking).map(b=>({id:'boat:'+b.id,p:add(b.p,localVector([0,11,-38],jetAxes(b.yaw,0,b.roll))),state:fleet[b.id],aimPoint:add(b.p,[0,4.7,0])}));
+ for(const a of portAssets)if(a.ship&&portState[a.id].hp>0)mounts.push({id:'dock:'+a.id,p:add(a.p,[0,10,0]),state:portState[a.id],aimPoint:a.p});
  return mounts;
+}
+function shipThreat(mount){
+ const actors=[...(arena.shield>0?[{fighter:null,p:pos,v:scale(jetAxes(yaw,pitch,roll)[2],-speed),forward:scale(jetAxes(yaw,pitch,roll)[2],-1)}]:[]),...arena.fighters.filter(f=>f.hp>0).map(f=>({fighter:f,p:f.p,v:f.v,forward:scale(jetAxes(f.yaw,f.pitch,f.bank)[2],-1)}))];
+ return actors.map(actor=>({...actor,range:length(sub(actor.p,mount.p))})).filter(actor=>actor.range>=100&&actor.range<=2200&&dot(actor.forward,norm(sub(mount.aimPoint,actor.p)))>=Math.cos(Math.PI/60)&&samLineOfFire(mount.p,actor.p)).sort((a,b)=>a.range-b.range)[0]??null;
 }
 function stepShipDefense(){
  if(!combatMode()||arena.finished)return;
  for(const mount of shipGunMounts()){
   const state=mount.state;if(clock<(state.shipNextAt??0)||arena.rounds.filter(r=>r.source==='flak').length>=128)continue;
-  const actor=nearestAircraft(mount.p),target=actor?.p??pos,velocity=actor?.v??scale(jetAxes(yaw,pitch,0)[2],-speed),range=length(sub(target,mount.p));
-  if(range>2200||range<100||!samLineOfFire(mount.p,target)){state.shipNextAt=clock+.4;continue;}
+  const actor=shipThreat(mount);
+  if(!actor){state.shipBurst=0;state.shipTarget=null;state.shipNextAt=clock+.12;continue;}
+  const target=actor.p,velocity=actor.v,range=actor.range;state.shipTarget=actor.fighter;
   if(!(state.shipBurst>0)){state.shipBurst=4;state.shipPrecise=Math.random()<({low:.15,standard:.24,high:.34}[battleSettings.sam]);}
   const aim=leadDirection(mount.p,target,velocity,1450),axes=directionAxes(aim),a=Math.random()*TAU,spread=state.shipPrecise?Math.random()*.003:.04+Math.random()*.035;
   const direction=norm(add(aim,add(scale(axes[0],Math.cos(a)*spread),scale(axes[1],Math.sin(a)*spread))));
-  arena.rounds.push({p:add(mount.p,scale(aim,7)),v:scale(direction,1450),life:Math.min(2.2,range/1450+.4),hostile:true,tracer:true,source:'flak',shipId:mount.id,damage:10});
+  arena.rounds.push({p:add(mount.p,scale(aim,7)),v:scale(direction,1450),life:Math.min(2.2,range/1450+.4),hostile:true,tracer:true,source:'flak',shipId:mount.id,intendedFighter:actor.fighter,damage:10});
   state.shipAim=aim;state.shipMuzzleUntil=clock+.065;state.shipBurst--;state.shipNextAt=clock+(state.shipBurst>0?.12:3.2);
  }
 }
@@ -2901,6 +2976,15 @@ function renderShipDefense(){
   if(length(sub(m.p,camera.eye))>quality.range)continue;draw(graphics.shipGun,m.p,identity);
   draw(graphics.ground.flakBarrels,add(m.p,[0,1.2,0]),directionAxes(m.state.shipAim??[0,.1,-1]));
  }
+}
+function buildAircraftProxy(){
+ const out=[],hull=rgba(0x718887),dark=rgba(0x344849);
+ tube(out,[[0,0,-10,.03,.03],[0,.25,-3,1.4,.75],[0,0,5,1.1,.8],[0,0,7,.2,.2]],[hull,hull,dark],6);
+ for(const side of [-1,1]){
+  triangle(out,[side*.7,0,-2],[side*8.4,0,3.2],[side*.9,0,4],hull);
+  triangle(out,[side*.8,0,3.3],[side*5,0,6.2],[side*.8,0,5.8],dark);
+  triangle(out,[side*1,0,2.5],[side*2,3,4.1],[side*1.4,0,6],hull);
+ }return out;
 }
 function buildShipGun(){const out=[];blockMesh(out,0,-1,0,4,2,4,rgba(0x536c72));blockMesh(out,0,1,0,3,1.5,3,rgba(0x9eaaa3));return out;}
 function stepFlakDefense(){
