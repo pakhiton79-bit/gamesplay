@@ -1553,7 +1553,7 @@ function viewObserver(axes,dt){
     const lostTarget=old?.target&&(old.target.fighter?old.target.fighter.hp<=0:old.target.drone?old.target.drone.charge<=0:!liveSurface(old.target));
     if(!old||clock>=directorUntil||expiredRocket||lostTarget){
       const blast=arena.surfaceHits.findLast(hit=>hit.heavy&&clock-hit.at<.8);
-      const incoming=arena.missiles.find(item=>item.hostile&&!item.decoy&&length(sub(item.p,pos))<2000);
+      const incoming=arena.missiles.find(item=>item.hostile&&!item.counterMissile&&!item.decoy&&length(sub(item.p,pos))<2000);
       const outgoing=arena.missiles.find(item=>!item.hostile);
       const style=directorSequence++%5;
       const rocket=style===2?incoming??outgoing:null;
@@ -2601,7 +2601,7 @@ function attackerSource(projectile){
 }
 function escortThreat(leader){
  const actor=leader.aircraft??null;
- const incoming=arena.missiles.filter(m=>m.hostile&&m.life>0&&!m.decoy&&(m.targetFighter??null)===actor)
+ const incoming=arena.missiles.filter(m=>m.hostile&&!m.counterMissile&&m.life>0&&!m.decoy&&(m.targetFighter??null)===actor)
    .sort((a,b)=>length(sub(a.p,leader.p))-length(sub(b.p,leader.p)))[0];
  if(incoming){const source=attackerSource(incoming);if(length(sub(incoming.p,leader.p))<1400||!source)return {missile:incoming,p:incoming.p,velocity:incoming.v};return source;}
  if(!actor&&clock-arena.lastAttackAt<7){const last=resolveCombatTarget(arena.lastAttacker);if(last)return last;}
@@ -3043,7 +3043,7 @@ function stepDrone(drone,dt,forward){
   drone.nextShotAt=clock+1.7-arena.wave*.23;
 }
 function hasIncomingMissile(targetFighter=null){
- return arena.missiles.some(m=>m.hostile&&m.life>0&&(m.targetFighter??null)===(targetFighter??null));
+ return arena.missiles.some(m=>m.hostile&&!m.counterMissile&&m.life>0&&(m.targetFighter??null)===(targetFighter??null));
 }
 function launchMissile(p,forward,source='drone',targetFighter=null){
   if(hasIncomingMissile(targetFighter))return null;
@@ -3062,6 +3062,25 @@ function samLineOfFire(from,to){
  }
  return true;
 }
+function launchCounterMissile(unit,p,target){
+ const direction=leadDirection(p,target.p,target.v,1200);
+ const missile={p:p.slice(),v:scale(direction,520),life:6,hostile:true,source:'ground',batteryId:unit.id,counterMissile:target,trail:[],nextTrailAt:clock,distanceFlown:0};
+ arena.missiles.push(missile);return missile;
+}
+function stepCounterMissile(missile,dt){
+ const target=missile.counterMissile;
+ if(missile.life<=0||target.life<=0||!arena.missiles.includes(target))return false;
+ const before=missile.p,heading=norm(missile.v),speed=Math.min(1500,length(missile.v)+dt*470);
+ recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
+ const direction=turnDirection(heading,leadDirection(before,target.p,target.v,Math.min(1500,speed+250)),2.7*dt);
+ const step=Math.min(speed*dt,samRange-missile.distanceFlown);missile.previous=before;missile.p=add(before,scale(direction,step));missile.v=scale(direction,speed);missile.distanceFlown+=step;missile.life-=dt;
+ const surface=projectileSurfaceHit(before,missile.p),end=surface?.end??missile.p;
+ if(contacts(before,end,target.previous??target.p,target.p,24)){
+  target.life=0;missile.life=0;addSurfaceHit({p:blend(end,target.p,.5),kind:'air'},true);burst(end,true);return false;
+ }
+ if(surface){projectileImpact(surface,true);return false;}
+ return missile.life>0&&missile.distanceFlown<samRange;
+}
 function stepGroundDefense(){
  const tempo=samTempo();
  let active=arena.missiles.filter(m=>m.hostile&&m.source==='ground'),launched=0;
@@ -3071,6 +3090,9 @@ function stepGroundDefense(){
   if(!unit.battery||unit.defense==='gun'||state.hp<=0||clock<state.armedAt||clock<(state.nextScanAt??0))continue;
   state.nextScanAt=clock+.6+(unit.id%3)*.08;
   const p=add(unit.p,[0,unit.height+4,0]);
+  const inbound=arena.missiles.filter(m=>!m.hostile&&m.life>0&&length(sub(m.p,p))>=120&&length(sub(m.p,p))<=samRange&&!arena.missiles.some(s=>s.hostile&&s.life>0&&s.counterMissile===m)&&samLineOfFire(p,m.p));
+  inbound.sort((a,b)=>((a.unitId===unit.id?-2500:0)+length(sub(a.p,p)))-((b.unitId===unit.id?-2500:0)+length(sub(b.p,p))));
+  if(inbound.length){const missile=launchCounterMissile(unit,p,inbound[0]);active.push(missile);launched++;state.armedAt=clock+tempo.local;if(active.length>=tempo.cap)break;continue;}
   const allies=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,p))-length(sub(b.p,p)));
   const candidates=[{fighter:null,p:pos},...allies.map(fighter=>({fighter,p:fighter.p}))];
   for(const target of candidates){
@@ -3262,6 +3284,7 @@ function stepMissiles(dt,previous){
   });
   arena.missiles=arena.missiles.filter(missile=>{
     if(arena.controlEpoch!==controlEpoch)return missile.life>0;
+    if(missile.counterMissile)return stepCounterMissile(missile,dt);
     const before=missile.p, heading=norm(missile.v);
     if(missile.targetFighter?.hp<=0){burst(missile.p,true);return false;}
     if(missile.hostile)tryFlare(missile,heading);
@@ -3391,7 +3414,7 @@ function stepRounds(dt,previous){
   arena.rounds=remaining;
 }
 function samEscape(){
- const incoming=arena.missiles.find(m=>m.hostile&&m.life>0&&m.source==='ground'&&(m.targetFighter??null)===null&&!m.decoy);
+ const incoming=arena.missiles.find(m=>m.hostile&&!m.counterMissile&&m.life>0&&m.source==='ground'&&(m.targetFighter??null)===null&&!m.decoy);
  if(incoming){
   arena.samSafeUntil=null;
   if(!arena.samEscapeSource||arena.samEscapeMissile!==incoming){arena.samEscapeSource=(groundUnits[incoming.batteryId]?.p??incoming.p).slice();arena.samEscapeMissile=incoming;arena.nextEscapePlan=0;}
@@ -3461,7 +3484,7 @@ function autoPilot(){
     heading=arena.siteExitHeading;
     climb=Math.max(climb,.10);
   }
-  const danger=arena.missiles.find(missile=>missile.hostile&&(missile.targetFighter??null)===null&&!missile.decoy&&length(sub(missile.p,pos))<(missile.source==='ground'?1050:510));
+  const danger=arena.missiles.find(missile=>missile.hostile&&!missile.counterMissile&&(missile.targetFighter??null)===null&&!missile.decoy&&length(sub(missile.p,pos))<(missile.source==='ground'?1050:510));
   if(danger&&clock>=arena.autoFlareAt){
     deployDecoys();
     arena.autoFlareAt=clock+.82;
@@ -3833,7 +3856,7 @@ function updateMarkers(){
     return;
   }
   markerViewport=[canvas.clientWidth,canvas.clientHeight];
-  markMissile(arena.missiles.find(item=>item.hostile&&!item.decoy));
+  markMissile(arena.missiles.find(item=>item.hostile&&!item.counterMissile&&!item.decoy));
   const active=liveDisplayTarget(),marker=$('marker');
   const locked=Boolean(active&&active.aim>=cannonLockCos&&active.range<=cannonRange);
   markLead(missileCamera?null:active,locked);
@@ -3883,7 +3906,7 @@ function updateHud(){
   if(escort)$('wingman-status').textContent='Ведомый: '+(escort.hp<=0?'потерян':({defend:'прикрывает / перехватывает',support:'атакует твою цель',attack:'атакует',regroup:'возвращается',orbit:'ожидает пуска на дистанции',egress:'выходит из атаки',withdraw:'отходит с повреждениями',evade:'уклоняется',formation:'в строю'}[escort.task]??'в строю'))+' · Свои: '+(arena.fighters.filter(f=>f.hp>0).length+(arena.shield>0?1:0))+'/'+squadSize;
   $('decoy-count').hidden=!intercept;
   $('decoy-count').textContent='ЛТЦ ∞';
-  const threat=$('threat'), missile=arena.missiles.find(item=>item.hostile&&!item.decoy);
+  const threat=$('threat'), missile=arena.missiles.find(item=>item.hostile&&!item.counterMissile&&!item.decoy);
   $('missile-view').hidden=!missileCamera&&!arena.missiles.some(item=>item.hostile);
   $('missile-view').setAttribute('aria-pressed',Boolean(missileCamera));
   const warning=missile?length(sub(missile.p,pos))>460?(missile.source==='ground'?'Ракета ПВО приближается':'Ракета приближается'):
