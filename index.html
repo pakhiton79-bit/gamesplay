@@ -222,7 +222,6 @@ const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2850;
 const roundSpeed=1220;
 const cannonRange=2400,cannonLockCos=Math.cos(Math.PI/60);
 const cannonLife=(cannonRange+300)/roundSpeed;
-const jetCruiseBank=1.40,jetCombatBank=1.455,jetRouteBank=1.405;
 const friendlyMissileRange=2600,friendlyMissileSpeed=1200,friendlyMissileLife=8;
 const friendlyMissileTurnRate=1.1,friendlyMissileOffAxis=65*Math.PI/180,missileAcquireAngle=45*Math.PI/180;
 const droneBreakRange=650;
@@ -2287,8 +2286,8 @@ function setMouseAim(aim){
 }
 const overControls=target=>target.closest('button,.panel,.pause,.keys');
 function cursorAxis(offset){
-  const travel=clamp((Math.abs(offset)-.028)/.972,0,1);
-  return Math.sign(offset)*Math.pow(travel,.92);
+  const travel=clamp((Math.abs(offset)-.05)/.95,0,1);
+  return Math.sign(offset)*Math.pow(travel,1.1);
 }
 stage.addEventListener('pointermove',event=>{
   if(mode==='observe'&&observerCamera===0&&orbit.pointer?.id===event.pointerId){
@@ -2890,7 +2889,7 @@ function transferPlayerControl(kind='missile',contactPoint=pos){
   next.hp=0;next.deadAt=clock;next.transferred=true;next.trails=[[],[]];
  }else{arena.shield=0;}
  arena.controlEpoch++;arena.needsWingman=true;arena.heat=0;arena.jammed=false;arena.playerMissiles=4;arena.hitAt=clock;
- arena.samEscapeSource=null;arena.samEscapeMissile=null;arena.defenseRun=null;arena.flightMotion=null;arena.autoFire=false;arena.queuedShotUntil=-1;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;arena.playerTarget=null;arena.autoTarget=null;
+ arena.samEscapeSource=null;arena.samEscapeMissile=null;arena.defenseRun=null;arena.autoFire=false;arena.queuedShotUntil=-1;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;arena.playerTarget=null;arena.autoTarget=null;
  impact=null;paused=false;observerDelay=0;missileCamera=null;directorShot=null;camera=null;trails=[[],[]];
  held.clear();touches.clear();mouseFiring=false;setMouseAim(null);$('pause').hidden=true;stage.classList.toggle('impact-active',false);
  if(next)setToast('Самолёт погиб · управление передано другому союзнику');else{pause(true);$('pause-title').textContent='Авиагруппа потеряна';setToast('Живых союзных самолётов больше нет');}
@@ -2942,14 +2941,15 @@ function chooseFighterTarget(fighter,choices){
  };
  let best=null,bestScore=Infinity;for(const choice of choices){const value=score(choice);if(value<bestScore){best=choice;bestScore=value;}}return best;
 }
-function stepJetDynamics(actor,course,climb,pace,dt,defensive=false){
- const current=Math.max(100,actor.airspeed??length(actor.v??[0,0,-230])),maxBank=defensive?jetCombatBank:jetCruiseBank;
- const maxRate=9.81*Math.tan(maxBank)/current;
- const rate=clamp(angle(course-actor.yaw)*.85,-maxRate,maxRate),bankGoal=-Math.atan(rate*current/9.81);
- actor.bank=(actor.bank??0)+clamp((bankGoal-(actor.bank??0))*(1-Math.exp(-dt*2.7)),-dt*1.15,dt*1.15);
- actor.yaw=angle(actor.yaw+clamp(-9.81*Math.tan(actor.bank)/current,-maxRate,maxRate)*dt);
- actor.pitch=(actor.pitch??0)+clamp((clamp(climb,-.55,.72)-(actor.pitch??0))*(1-Math.exp(-dt*2.2)),-dt*.30,dt*(defensive?.42:.30));
- actor.airspeed=current+clamp(clamp(pace,120,340)-current,-dt*23,dt*17);
+function stepJetDynamics(actor,course,climb,pace,dt){
+ const rate=clamp(angle(course-actor.yaw),-1.45,1.45),enemy=actor.charge!=null;
+ if(enemy)actor.turnRate=mix(actor.turnRate??0,rate,1-Math.exp(-dt*6));
+ const turn=enemy?actor.turnRate:rate;
+ actor.yaw=angle(actor.yaw+turn*dt);
+ actor.bank=mix(actor.bank??0,-turn*(enemy?.81:.9),1-Math.exp(-dt*(enemy?8:4)));
+ actor.pitch=mix(actor.pitch??0,clamp(climb,-.55,.72),1-Math.exp(-dt*(enemy?3.5:3)));
+ const current=actor.airspeed??length(actor.v??[0,0,-230]);
+ actor.airspeed=current+clamp(clamp(pace,92,380)-current,-dt*23,dt*17);
  actor.v=scale(jetAxes(actor.yaw,actor.pitch,0)[2],-actor.airspeed);
 }
 function fighterExit(fighter,target){
@@ -2980,7 +2980,7 @@ function airspaceRoute(p,heading,zones,goal,pace=310){
  let best=heading,cost=Infinity;
  for(const course of angles){let q=p.slice(),a=heading,value=0;
   for(let i=0;i<28;i++){
-   const maxRate=9.81*Math.tan(jetRouteBank)/pace;a=angle(a+clamp(angle(course-a),-maxRate*.85,maxRate*.85));q=add(q,[Math.sin(a)*pace*.85,0,-Math.cos(a)*pace*.85]);
+   const maxRate=1;a=angle(a+clamp(angle(course-a),-maxRate*.85,maxRate*.85));q=add(q,[Math.sin(a)*pace*.85,0,-Math.cos(a)*pace*.85]);
    const risk=airspaceRisk(q,zones);value+=(risk.count?18+risk.depth*26+(risk.count-1)*4:0)*.85;
    if(i%3===0)value+=Math.max(0,terrainAt(q[0],q[2])+155-q[1])*.16;
   }
@@ -3103,7 +3103,7 @@ function stepFighters(dt){
   }turn=clamp(turn+fighter.separationTurn,-1.45,1.45);
 
   const pace=evading||exiting||pullUp?310:following?formationPace:threat?284:attacking?Math.max(230,Math.min(295,length(leader.v)+35)):range>2500?258:212;
-  stepJetDynamics(fighter,fighter.yaw+turn,climb,pace,dt,evading||exiting||pullUp);
+  stepJetDynamics(fighter,fighter.yaw+turn,climb,pace,dt);
   fighter.previous=fighter.p;fighter.p=add(fighter.p,scale(fighter.v,dt));
   const collision=surfaceCollision(fighter.previous,fighter.p,jetAxes(fighter.yaw,fighter.pitch,fighter.bank));
   if(collision){fighter.p=collision.center;damageFighter(fighter,100);continue;}
@@ -3217,7 +3217,7 @@ function stepDrone(drone,dt,forward){
     breaking?.14+drone.breakSide*.045:clamp(Math.atan2(lead[1],Math.hypot(lead[0],lead[2])),-.35,.43);
   const safeClimb=Math.max(climb,clamp(terrainPitch,-.5,.68));
   const transit=smooth(2100,4400,range)*138;
-  stepJetDynamics(drone,drone.yaw+wantRate,safeClimb,drone.cruise+(evading?45:breaking?55:transit*.45),dt,evading||breaking);
+  stepJetDynamics(drone,drone.yaw+wantRate,safeClimb,drone.cruise+(evading?45:breaking?55:transit*.45),dt);
   drone.previous=drone.p;
   drone.p=add(drone.p,scale(drone.v,dt));
   const groundContact=surfaceCollision(drone.previous,drone.p,jetAxes(drone.yaw,drone.pitch,drone.bank));
@@ -3817,25 +3817,24 @@ function simulate(dt){
   if(impact)return;
   const controlEpoch=arena.controlEpoch;
   updateWaterTraffic();
-  const previousFlightYaw=yaw,previousFlightPitch=pitch,previousFlightRoll=roll,previousFlightSpeed=speed;
   const pilot=mode==='observe'?autoPilot():null;
   const keyboardTurn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
-  const lateral=pilot?pilot.turn:keyboardTurn||(mouseAim?.[0]??0);
-  const elevator=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
-  const aileron=Number(pressed('KeyQ'))-Number(pressed('KeyE'));
+  const keyboardSteering=pressed('KeyA','ArrowLeft','KeyD','ArrowRight');
+  const lateral=pilot?pilot.turn:keyboardSteering?keyboardTurn:(mouseAim?.[0]??0);
+  const elevator=pilot?0:Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
+  const aileron=pilot?0:Number(pressed('KeyQ'))-Number(pressed('KeyE'));
   const thrust=Number(pressed('ShiftLeft','ShiftRight','Equal','NumpadAdd'))-Number(pressed('ControlLeft','ControlRight','Minus','NumpadSubtract'));
   throttle=pilot?mix(throttle,pilot.throttle,1-Math.exp(-dt*2.8)):clamp(throttle+thrust*dt*.64,0,1);
   const speedGoal=mix(92,294,Math.pow(throttle,1.26))-Math.sin(pitch)*19;
-  const pitchStep=elevator*dt*.8;
-  const rollStep=aileron*dt*1.8;
+  speed=mix(speed,speedGoal,1-Math.exp(-dt*2.0));
+  const pitchStep=elevator*dt*2.05;
+  const rollStep=aileron*dt*3.08;
   const targetPitch=pilot?pilot.climb:(mouseAim?.[1]??0)*.57;
-  {
-   const motion=arena.flightMotion??(arena.flightMotion={yaw:previousFlightYaw,pitch:previousFlightPitch,bank:previousFlightRoll,v:scale(jetAxes(previousFlightYaw,previousFlightPitch,0)[2],-previousFlightSpeed)});
-   stepJetDynamics(motion,previousFlightYaw+(pilot?pilot.turn:lateral)*1.25,pilot?pilot.climb:targetPitch,speedGoal,dt,pilot?Boolean(arena.defenseRun?.active):Math.abs(lateral)>.65);
-   if(!pilot&&elevator)motion.pitch=angle(previousFlightPitch+elevator*dt*.8);
-   if(!pilot&&aileron)motion.bank=angle(previousFlightRoll+aileron*dt*1.8);
-   yaw=motion.yaw;pitch=motion.pitch;roll=motion.bank;speed=motion.airspeed;
-  }
+  pitch=angle(elevator?pitch+pitchStep:pitch+angle(targetPitch-pitch)*(1-Math.exp(-dt*9)));
+  const bank=-lateral*.87;
+  roll=angle(aileron?roll+rollStep:roll+angle(bank-roll)*(1-Math.exp(-dt*12)));
+  if(!aileron&&Math.abs(roll)<.0005)roll=0;
+  yaw=angle(yaw+lateral*dt*1.22*mix(1.12,.89,throttle));
   registerStunt('roll',rollStep,aileron,rollDirection);
   registerStunt('loop',pitchStep,elevator,pitchDirection);
   rollDirection=aileron;pitchDirection=elevator;
