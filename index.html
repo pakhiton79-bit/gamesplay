@@ -3093,35 +3093,60 @@ function stepCounterMissile(missile,dt){
  if(surface){projectileImpact(surface,true);return false;}
  return missile.life>0&&missile.distanceFlown<samRange;
 }
+function defendedSites(){
+ const sites=groundUnits.filter(u=>groundState[u.id].hp>0).map(unit=>({key:'unit:'+unit.id,p:add(unit.p,[0,unit.height*.6,0]),v:[0,0,0],priority:unit.battery||unit.powerStation?0:1}));
+ for(const a of portAssets)if(portState[a.id].hp>0)sites.push({key:'asset:'+a.id,p:a.p,v:[0,0,0],priority:a.airbase!=null||a.runway!=null?0:1});
+ for(const b of waterTraffic)if(!b.sunk&&!fleet[b.id].sinking)sites.push({key:'boat:'+b.id,p:add(b.p,[0,5,0]),v:b.velocity??[0,0,0],priority:1});
+ for(const v of arena.traffic)if(v.hp>0)sites.push({key:'vehicle:'+v.id,p:add(v.p,[0,1.3,0]),v:v.velocity,priority:2});
+ return sites;
+}
+function incomingSiteThreat(missile,sites){
+ const key=missile.unitId!=null?'unit:'+missile.unitId:missile.assetId!=null?'asset:'+missile.assetId:missile.boatId!=null?'boat:'+missile.boatId:missile.vehicleId!=null?'vehicle:'+missile.vehicleId:null;
+ const assigned=key?sites.find(s=>s.key===key):null;
+ if(assigned)return {site:assigned,time:length(sub(assigned.p,missile.p))/Math.max(1,length(missile.v))};
+ let best=null;
+ for(const site of sites){const gap=sub(site.p,missile.p),relative=sub(missile.v,site.v),t=dot(gap,relative)/Math.max(1,dot(relative,relative));
+  if(t<0||t>5||length(sub(gap,scale(relative,t)))>85)continue;if(!best||t<best.time)best={site,time:t};
+ }return best;
+}
 function stepGroundDefense(){
- const tempo=samTempo();
- let active=arena.missiles.filter(m=>m.hostile&&m.source==='ground'),launched=0;
+ const tempo=samTempo(),active=arena.missiles.filter(m=>m.hostile&&m.source==='ground'&&m.life>0);let launched=0;
  if(active.length>=tempo.cap)return;
- for(const unit of groundUnits){
-  const state=groundState[unit.id];
+ const ready=[];
+ for(const unit of groundUnits){const state=groundState[unit.id];
   if(!unit.battery||unit.defense==='gun'||state.hp<=0||clock<state.armedAt||clock<(state.nextScanAt??0))continue;
-  state.nextScanAt=clock+.25+(unit.id%3)*.04;
-  const p=add(unit.p,[0,unit.height+4,0]);
-  const inbound=arena.missiles.filter(m=>!m.hostile&&m.life>0&&length(sub(m.p,p))>=120&&length(sub(m.p,p))<=samRange&&!arena.missiles.some(s=>s.hostile&&s.life>0&&s.counterMissile===m)&&samLineOfFire(p,m.p));
-  inbound.sort((a,b)=>((a.unitId===unit.id?-2500:0)+length(sub(a.p,p)))-((b.unitId===unit.id?-2500:0)+length(sub(b.p,p))));
-  if(inbound.length){const missile=launchCounterMissile(unit,p,inbound[0]);active.push(missile);launched++;state.armedAt=clock+tempo.local;if(active.length>=tempo.cap)break;continue;}
-  const allies=arena.fighters.filter(f=>f.hp>0).sort((a,b)=>length(sub(a.p,p))-length(sub(b.p,p)));
-  const candidates=[{fighter:null,p:pos},...allies.map(fighter=>({fighter,p:fighter.p}))];
-  for(const target of candidates){
-   const delta=sub(target.p,p),range=length(delta);
-   if(range<250||range>samRange)continue;
-   if(hasIncomingMissile(target.fighter))continue;
-   if(!samLineOfFire(p,target.p))continue;
-   const missile=launchMissile(p,norm(add(norm(delta),[0,.18,0])),'ground',target.fighter);
-   if(!missile)continue;
-   missile.batteryId=unit.id;
-   active.push(missile);launched++;
-   state.armedAt=clock+tempo.local;
-   break;
-  }
-  if(active.length>=tempo.cap)break;
+  state.nextScanAt=clock+.25+(unit.id%3)*.04;ready.push({unit,state,p:add(unit.p,[0,unit.height+4,0])});
  }
- if(launched){chime(233);setToast(launched>1?'Залп ПВО · '+launched+' ракет':'Пуск ракеты с земли');}
+ if(!ready.length)return;
+ const sites=defendedSites(),reserved=new Set(active.filter(m=>m.counterMissile).map(m=>m.counterMissile)),pairs=[];
+ for(const m of arena.missiles){
+  if(m.hostile||m.life<=0||reserved.has(m))continue;const threat=incomingSiteThreat(m,sites);
+  for(const battery of ready){const distance=length(sub(m.p,battery.p));if(distance<120||distance>samRange||!samLineOfFire(battery.p,m.p))continue;
+   // Urgency is shared by the whole network. Self-defense gets no arbitrary bonus.
+   const urgency=threat?Math.min(threat.time,12)*300+threat.site.priority*450:7000;
+   pairs.push({battery,missile:m,score:urgency+distance*.22,threat});
+  }
+ }
+ pairs.sort((a,b)=>a.score-b.score);const used=new Set();
+ for(const pair of pairs){if(active.length>=tempo.cap)break;if(used.has(pair.battery.unit.id)||reserved.has(pair.missile))continue;
+  const {unit,state,p}=pair.battery,m=launchCounterMissile(unit,p,pair.missile);m.defendingSite=pair.threat?.site.key??null;
+  active.push(m);reserved.add(pair.missile);used.add(unit.id);state.armedAt=clock+tempo.local;launched++;
+ }
+ for(const {unit,state,p}of ready){
+  if(active.length>=tempo.cap)break;if(used.has(unit.id))continue;
+  const intent=playerIntent(),candidates=[{fighter:null,p:pos,target:intent},...arena.fighters.filter(f=>f.hp>0).map(f=>({fighter:f,p:f.p,target:resolveCombatTarget(f.target)}))];
+  const attackPriority=actor=>{
+   const target=actor.target,ground=target&&!target.drone&&!target.missile;
+   return length(sub(actor.p,p))-(ground&&length(sub(target.p,p))<samRange?2200:0);
+  };
+  candidates.sort((a,b)=>attackPriority(a)-attackPriority(b));
+  for(const target of candidates){const delta=sub(target.p,p),range=length(delta);
+   if(range<250||range>samRange||hasIncomingMissile(target.fighter)||!samLineOfFire(p,target.p))continue;
+   const missile=launchMissile(p,norm(add(norm(delta),[0,.18,0])),'ground',target.fighter);if(!missile)continue;
+   missile.batteryId=unit.id;active.push(missile);launched++;state.armedAt=clock+tempo.local;break;
+  }
+ }
+ if(launched){chime(233);setToast(launched>1?'Сеть ПВО · '+launched+' пусков':'Пуск ракеты с земли');}
 }
 function shipGunMounts(){
  const mounts=waterTraffic.filter(b=>!b.sunk&&!fleet[b.id].sinking).map(b=>({id:'boat:'+b.id,p:add(b.p,localVector([0,11,-38],jetAxes(b.yaw,0,b.roll))),state:fleet[b.id],aimPoint:add(b.p,[0,4.7,0])}));
