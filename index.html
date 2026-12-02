@@ -2846,7 +2846,7 @@ function transferPlayerControl(kind='missile',contactPoint=pos){
   next.hp=0;next.deadAt=clock;next.transferred=true;next.trails=[[],[]];
  }else{arena.shield=0;}
  arena.controlEpoch++;arena.needsWingman=true;arena.heat=0;arena.jammed=false;arena.playerMissiles=4;arena.hitAt=clock;
- arena.samEscapeSource=null;arena.samEscapeMissile=null;arena.autoFire=false;arena.queuedShotUntil=-1;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;arena.playerTarget=null;arena.autoTarget=null;
+ arena.samEscapeSource=null;arena.samEscapeMissile=null;arena.defenseRun=null;arena.autoFire=false;arena.queuedShotUntil=-1;arena.autoEvadeUntil=0;arena.autoFlareAt=clock;arena.playerTarget=null;arena.autoTarget=null;
  impact=null;paused=false;observerDelay=0;missileCamera=null;directorShot=null;camera=null;trails=[[],[]];
  held.clear();touches.clear();mouseFiring=false;setMouseAim(null);$('pause').hidden=true;stage.classList.toggle('impact-active',false);
  if(next)setToast('Самолёт погиб · управление передано другому союзнику');else{pause(true);$('pause-title').textContent='Авиагруппа потеряна';setToast('Живых союзных самолётов больше нет');}
@@ -2905,6 +2905,54 @@ function fighterExit(fighter,target){
  fighter.egressPoint[1]=Math.max(fighter.p[1]+140,clearance(fighter.egressPoint,260));
  fighter.egressUntil=clock+(air?2.8:5.5);fighter.attackUntil=0;fighter.nextAttackAt=clock+(air?3.5:7);
 }
+// Shared fictional airspace planner. Route cost measures time exposed to all live batteries.
+let cachedDefenseArena=null,cachedDefenseClock=-1,cachedDefenseZones=[];
+function defenseAirspace(){
+ if(cachedDefenseArena!==arena||cachedDefenseClock!==clock){
+  cachedDefenseArena=arena;cachedDefenseClock=clock;
+  cachedDefenseZones=groundUnits.filter(u=>u.battery&&groundState[u.id].hp>0).map(u=>({p:add(u.p,[0,u.height+4,0]),range:u.defense==='gun'?flakRange:samRange}));
+ }return cachedDefenseZones;
+}
+function airspaceRisk(p,zones){
+ let margin=Infinity,depth=0,count=0;
+ for(const z of zones){const d=length(sub(p,z.p))-z.range;margin=Math.min(margin,d);if(d<0){count++;depth-=d/z.range;}}
+ return {margin,depth,count};
+}
+function airspaceRoute(p,heading,zones,goal,pace=310){
+ const angles=Array.from({length:16},(_,i)=>i*TAU/16);
+ if(goal)angles.push(Math.atan2(goal[0]-p[0],p[2]-goal[2]));
+ let nearest=null,gap=Infinity;for(const z of zones){const d=length(sub(p,z.p))-z.range;if(d<gap){gap=d;nearest=z;}}
+ if(nearest)angles.push(Math.atan2(p[0]-nearest.p[0],nearest.p[2]-p[2]));
+ let best=heading,cost=Infinity;
+ for(const course of angles){let q=p.slice(),a=heading,value=0;
+  for(let i=0;i<14;i++){
+   a=angle(a+clamp(angle(course-a),-.85,.85));q=add(q,[Math.sin(a)*pace*.85,0,-Math.cos(a)*pace*.85]);
+   const risk=airspaceRisk(q,zones);value+=(risk.count?18+risk.depth*26+(risk.count-1)*4:0)*.85;
+   if(i%3===0)value+=Math.max(0,terrainAt(q[0],q[2])+155-q[1])*.16;
+  }
+  const end=airspaceRisk(q,zones);value+=Math.max(0,320-end.margin)*.035+Math.abs(angle(course-heading))*.7;
+  if(goal)value+=length(sub(goal,q))*.001;
+  if(value<cost){best=course;cost=value;}
+ }return best;
+}
+function defenseFlightPlan(state,p,heading,target,ready,incoming=false,fired=false){
+ const zones=defenseAirspace().filter(z=>length(sub(z.p,p))<z.range+4800);
+ const risk=airspaceRisk(p,zones);
+ if(!zones.length){state.defenseRun=null;return null;}
+ const run=state.defenseRun??(state.defenseRun={active:false,enteredAt:null,nextPlanAt:0,reenterAt:0});
+ if(risk.margin<0&&run.enteredAt==null)run.enteredAt=clock;
+ if(risk.margin>=0)run.enteredAt=null;
+ // A short firing opportunity is allowed; reloads, a launch or a SAM threat end the pass.
+ if(incoming&&risk.margin<650||risk.margin<0&&(fired||!ready||clock-run.enteredAt>=2.6))run.active=true;
+ const ahead=add(p,[Math.sin(heading)*650,0,-Math.cos(heading)*650]);
+ const entering=risk.margin<650&&airspaceRisk(ahead,zones).margin<0;
+ if(entering&&(!ready||clock<run.reenterAt))run.avoidUntil=clock+2;
+ const guard=clock<(run.avoidUntil??0);
+ if(run.active&&risk.margin>320&&!incoming){run.active=false;run.reenterAt=clock+4;run.nextPlanAt=0;}
+ if(!run.active&&!guard)return null;
+ if(clock>=run.nextPlanAt||run.heading==null){run.heading=airspaceRoute(p,heading,zones,target?.p);run.nextPlanAt=clock+.65;}
+ return {heading:run.heading,climb:p[1]-surfaceHeight(p)>400?-.04:.12,active:run.active};
+}
 function fighterShellThreat(fighter){
  return arena.rounds.find(r=>{if(!r.hostile)return false;const d=sub(fighter.p,r.p),relative=sub(r.v,fighter.v),t=dot(d,relative)/Math.max(1,dot(relative,relative));return t>0&&t<1.1&&length(sub(d,scale(relative,t)))<65;});
 }
@@ -2939,16 +2987,17 @@ function stepFighters(dt){
   if(target?.drone){const t=clamp(length(sub(target.p,fighter.p))/800,.2,2);pursuit=add(target.p,scale(target.velocity??[0,0,0],t));}
   let delta=sub(pursuit,fighter.p);
   const range=target?length(sub(target.p,fighter.p)):length(delta);
-  const threat=arena.missiles.find(m=>m.hostile&&!m.decoy&&m.targetFighter===fighter&&length(sub(m.p,fighter.p))<2000);
+  const threat=arena.missiles.find(m=>m.hostile&&!m.counterMissile&&m.life>0&&!m.decoy&&m.targetFighter===fighter&&(m.source==='ground'||length(sub(m.p,fighter.p))<2000));
   const shell=fighterShellThreat(fighter);
   const merge=arena.drones.find(d=>{if(d.charge<=0)return false;const gap=sub(d.p,fighter.p),relative=sub(fighter.v,d.v),t=dot(gap,relative)/Math.max(1,dot(relative,relative));return t>0&&t<1.8&&length(sub(gap,scale(relative,t)))<110;});
   const evading=Boolean(threat||shell||merge);
   if(fighter.hp<=35&&clock>=(fighter.withdrawUntil??0)&&clock>=(fighter.nextWithdrawAt??0)){fighter.withdrawUntil=clock+14;fighter.nextWithdrawAt=clock+45;fighter.egressPoint=add(pos,localVector([(fighter.id%2?1:-1)*1400,350,1800],jetAxes(yaw,0,0)));fighter.egressPoint[1]=Math.max(fighter.egressPoint[1],clearance(fighter.egressPoint,300));}
   const withdrawing=fighter.hp<=35&&clock<(fighter.withdrawUntil??0);
   if(target&&!target.missile&&!evading&&!withdrawing&&clock>=(fighter.egressUntil??0)&&range<(target.drone?(fighter.hp<=35?750:480):(fighter.hp<=35?1800:1100)))fighterExit(fighter,target);
-  let exiting=clock<(fighter.egressUntil??0)||withdrawing;
+  const defensePlan=combatMode()?defenseFlightPlan(fighter,fighter.p,fighter.yaw,target,Boolean(target&&clock>=fighter.nextShotAt&&committedShots(target)<targetShotBudget(target)),threat?.source==='ground',clock-fighter.firedAt<.5):null;
+  let exiting=clock<(fighter.egressUntil??0)||withdrawing||Boolean(defensePlan);
   if(threat||(urgent?.missile&&length(sub(urgent.p,leader.p))<1800&&length(sub(fighter.p,leader.p))<750))fighterFlares(fighter);
-  if(urgent&&!evading&&!withdrawing){fighter.egressUntil=Math.min(fighter.egressUntil??0,clock);exiting=false;}
+  if(urgent&&!evading&&!withdrawing&&!defensePlan){fighter.egressUntil=Math.min(fighter.egressUntil??0,clock);exiting=false;}
   const separation=leader?length(sub(fighter.p,leader.p)):0;
   if(fighter.joining&&separation<500)fighter.joining=false;
   if(leader&&target&&combatMode()&&!arena.finished&&!threat&&(!fighter.joining||urgent)&&clock>=(fighter.nextAttackAt??0)&&separation<(priority?5000:1500)&&range>120){
@@ -2969,15 +3018,19 @@ function stepFighters(dt){
   if(target&&!target.drone&&!target.missile&&!following&&!exiting&&!evading){
    const minimum=target.p[1]+(fighter.role==='strike'?360:280);
    delta[1]=Math.max(delta[1],minimum-fighter.p[1]);
-   if(range<3300&&clock<fighter.nextShotAt&&range<2000){const lateral=[-delta[2],0,delta[0]],sign=fighter.id%2?1:-1;delta=add(scale(delta,.25),scale(lateral,sign*.9));delta[1]=Math.max(delta[1],minimum-fighter.p[1]);fighter.task='orbit';}
+
   }
-  if(exiting&&!evading)delta=sub(fighter.egressPoint,fighter.p);
+  if(exiting&&!evading)delta=defensePlan?[Math.sin(defensePlan.heading)*2000,Math.tan(defensePlan.climb)*2000,-Math.cos(defensePlan.heading)*2000]:sub(fighter.egressPoint,fighter.p);
   let course=Math.atan2(delta[0],-delta[2]),climb=clamp(Math.atan2(delta[1],Math.hypot(delta[0],delta[2])),-.35,.42);
   if(evading){
    const incoming=threat??shell??merge,approach=norm(sub(incoming.p,fighter.p));
    const a=Math.atan2(approach[0],-approach[2]),left=a+Math.PI/2,right=a-Math.PI/2;
    if(clock>=(fighter.breakUntil??0)){fighter.breakHeading=Math.abs(angle(left-fighter.yaw))<Math.abs(angle(right-fighter.yaw))?left:right;fighter.breakUntil=clock+1.3;}
    course=fighter.breakHeading;
+   if(defensePlan){
+    course=defensePlan.heading;
+    if(threat&&length(sub(threat.p,fighter.p))<700)course=Math.abs(angle(left-course))<Math.abs(angle(right-course))?left:right;
+   }
    const highEnough=fighter.p[1]-surfaceHeight(fighter.p)>420;
    climb=threat&&highEnough?-.10:Math.max(climb,.18);fighter.attackUntil=0;
   }
@@ -3020,7 +3073,7 @@ function stepFighters(dt){
     if(attacking){fighter.attackUntil=Math.min(fighter.attackUntil,clock+1.5);fighter.nextAttackAt=clock+12;}
    }
   }
-  if(!target.missile&&range>220&&range<1700&&dot(direction,leadDirection(muzzle,target.p,target.velocity??[0,0,0],roundSpeed))>(attacking?.985:.995)&&clock>=fighter.nextRoundAt&&arena.rounds.length<320){
+  if(!target.missile&&range>220&&range<(target.drone?1700:Math.min(5200,cannonRange))&&dot(direction,leadDirection(muzzle,target.p,target.velocity??[0,0,0],roundSpeed))>(attacking?.985:.995)&&clock>=fighter.nextRoundAt&&arena.rounds.length<320){
    arena.rounds.push({p:muzzle,v:scale(leadDirection(muzzle,target.p,target.velocity??[0,0,0],roundSpeed),roundSpeed),life:cannonLife,hostile:false,tracer:true,shooterId:fighter.id});
    fighter.firedAt=clock;
    fighter.nextRoundAt=clock+.18;
@@ -3305,7 +3358,7 @@ function launchPlayerMissile(preferred){
   const axes=jetAxes(yaw,pitch,roll),side=arena.playerMissiles%2?1:-1;
   const p=add(pos,localVector([side*3.9,-.65,.4],axes));
   launchFriendlyMissile(p,forward,lock);
-  arena.playerMissiles--;
+  arena.playerMissiles--;arena.lastPlayerLaunchAt=clock;
   arena.nextPlayerMissileAt=clock+.52;
   if(arena.nextResupplyAt<=clock)arena.nextResupplyAt=clock+(arena.airCleared?3:6);
   setToast(lock?'Ракета пущена по цели':'Ракета пущена по курсу');
@@ -3547,38 +3600,16 @@ function stepRounds(dt,previous){
   }
   arena.rounds=remaining;
 }
-function samEscape(){
+function samEscape(focus=null){
  const incoming=arena.missiles.find(m=>m.hostile&&!m.counterMissile&&m.life>0&&m.source==='ground'&&(m.targetFighter??null)===null&&!m.decoy);
- if(incoming){
-  arena.samSafeUntil=null;
-  if(!arena.samEscapeSource||arena.samEscapeMissile!==incoming){arena.samEscapeSource=(groundUnits[incoming.batteryId]?.p??incoming.p).slice();arena.samEscapeMissile=incoming;arena.nextEscapePlan=0;}
+ const ready=Boolean(focus&&arena.playerMissiles>0&&clock>=arena.nextPlayerMissileAt&&committedShots(focus)<targetShotBudget(focus));
+ const plan=defenseFlightPlan(arena,pos,yaw,focus,ready,Boolean(incoming),clock-(arena.lastPlayerLaunchAt??-Infinity)<.5);
+ if(incoming&&length(sub(incoming.p,pos))<2000&&clock>=arena.autoFlareAt){deployDecoys();arena.autoFlareAt=clock+.65;}
+ if(plan&&incoming&&length(sub(incoming.p,pos))<700){
+  const a=Math.atan2(incoming.p[0]-pos[0],pos[2]-incoming.p[2]),left=a+Math.PI/2,right=a-Math.PI/2;
+  plan.heading=Math.abs(angle(left-plan.heading))<Math.abs(angle(right-plan.heading))?left:right;
  }
- if(!arena.samEscapeSource)return null;
- const source=arena.samEscapeSource,zones=groundUnits.filter(u=>u.battery&&groundState[u.id].hp>0);
- const margin=p=>Math.min(Math.hypot(p[0]-source[0],p[2]-source[2])-samRange,...zones.map(u=>Math.hypot(p[0]-u.p[0],p[2]-u.p[2])-(u.defense==='gun'?flakRange:samRange)));
- if(!incoming&&margin(pos)>500){
-  if(arena.samSafeUntil==null)arena.samSafeUntil=clock+12;
-  if(clock>=arena.samSafeUntil){arena.samEscapeSource=null;arena.samEscapeMissile=null;arena.samSafeUntil=null;return null;}
-  const away=norm([pos[0]-source[0],0,pos[2]-source[2]]),tangent=[-away[2],0,away[0]],radius=Math.hypot(pos[0]-source[0],pos[2]-source[2]);
-  const direction=add(scale(away,(4300-radius)*.8),scale(tangent,1600));return {heading:Math.atan2(direction[0],-direction[2]),climb:.02};
- }
- if(clock>=(arena.nextEscapePlan??0)){
-  let best=null,value=-Infinity;for(let i=0;i<20;i++){
-   const a=i*TAU/20,p=add(pos,[Math.sin(a)*2400,0,-Math.cos(a)*2400]);
-   const terrain=Math.max(...[400,900,1500].map(d=>surfaceHeight(add(pos,[Math.sin(a)*d,0,-Math.cos(a)*d]))));
-   const score=margin(p)-Math.abs(angle(a-yaw))*210-Math.max(0,terrain+130-pos[1])*2;
-   if(score>value){best=p;value=score;}
-  }arena.samEscapePoint=best;arena.nextEscapePlan=clock+.8;
- }
- let heading=Math.atan2(arena.samEscapePoint[0]-pos[0],pos[2]-arena.samEscapePoint[2]);
- if(incoming){
-  const range=length(sub(incoming.p,pos));
-  if(range<2000&&clock>=arena.autoFlareAt){deployDecoys();arena.autoFlareAt=clock+.65;}
-  if(range<1200){const a=Math.atan2(incoming.p[0]-pos[0],pos[2]-incoming.p[2]),options=[a+Math.PI/2,a-Math.PI/2];
-   if(arena.samBeamMissile!==incoming||clock>=(arena.samBeamUntil??0)){const score=a=>Math.abs(angle(a-heading))*.65+Math.abs(angle(a-yaw))*.35;arena.samBeamHeading=score(options[0])<score(options[1])?options[0]:options[1];arena.samBeamMissile=incoming;arena.samBeamUntil=clock+1.1;}heading=arena.samBeamHeading;
-  }
- }
- return {heading,climb:pos[1]-surfaceHeight(pos)>400?-.08:.16};
+ return plan;
 }
 function autoPilot(){
   let drone=arena.autoTarget;
@@ -3626,7 +3657,7 @@ function autoPilot(){
     const right=[Math.cos(yaw),0,Math.sin(yaw)];
     arena.autoEvadeSide=dot(sub(danger.p,pos),right)>0?-1:1;
   }
-  const escape=samEscape();
+  const escape=samEscape(focus);
   const evading=Boolean(escape)||clock<arena.autoEvadeUntil;
   if(evading||range<285){
     heading=yaw+arena.autoEvadeSide*.72;
@@ -3649,7 +3680,7 @@ function autoPilot(){
     arena.playerMissiles>0&&climb<Math.asin(clamp(wanted[1],-1,1))+.11){
     launchPlayerMissile({drone,lead});
   }
-  if(site&&!evading&&clock>=(arena.siteExitUntil??0)&&range>540&&range<2200&&aligned>.895&&
+  if(site&&!evading&&clock>=(arena.siteExitUntil??0)&&range>540&&range<friendlyMissileRange&&aligned>.97&&
     clock-arena.lastSiteShot>1.14&&arena.playerMissiles>0){
     const sight=[.16,.31,.49,.68,.84,.94].every(t=>{
       const sample=blend(pos,site.p,t);
