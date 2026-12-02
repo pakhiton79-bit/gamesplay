@@ -222,6 +222,7 @@ const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2850;
 const roundSpeed=1220;
 const cannonRange=2400,cannonLockCos=Math.cos(Math.PI/60);
 const cannonLife=(cannonRange+300)/roundSpeed;
+const jetCruiseBank=1.40,jetCombatBank=1.455,jetRouteBank=1.405;
 const friendlyMissileRange=2600,friendlyMissileSpeed=1200,friendlyMissileLife=8;
 const friendlyMissileTurnRate=1.1,friendlyMissileOffAxis=65*Math.PI/180,missileAcquireAngle=45*Math.PI/180;
 const droneBreakRange=650;
@@ -2721,7 +2722,7 @@ function missileSteering(missile,wanted,velocity,dt,hasObjective=true){
  const heading=norm(missile.v),ground=missile.source==='ground';
  missile.launchDirection??=heading.slice();missile.launchOrigin??=missile.p.slice();
  missile.maxOffAxis??=(missile.counterMissile?100:ground?95:75)*Math.PI/180;
- missile.maxTurnRate??=1.1;missile.lateralAcceleration??=(missile.counterMissile?32:ground?28:24)*9.81;
+ missile.maxTurnRate??=1.1;missile.lateralAcceleration??=(missile.counterMissile?40:ground?36:32)*9.81;
  const cone=Math.cos(missile.maxOffAxis);
  if(!hasObjective||dot(norm(wanted),missile.launchDirection)<cone-1e-8){missile.guidanceLost=true;missile.guidanceLostReason??=hasObjective?'angle':'target';}
  if(missile.guidanceLost){missile.turnVector=[0,0,0];return add(scale(heading,velocity),[0,-9.81*dt,0]);}
@@ -2942,7 +2943,7 @@ function chooseFighterTarget(fighter,choices){
  let best=null,bestScore=Infinity;for(const choice of choices){const value=score(choice);if(value<bestScore){best=choice;bestScore=value;}}return best;
 }
 function stepJetDynamics(actor,course,climb,pace,dt,defensive=false){
- const current=Math.max(100,actor.airspeed??length(actor.v??[0,0,-230])),maxBank=defensive?1.42:1.35;
+ const current=Math.max(100,actor.airspeed??length(actor.v??[0,0,-230])),maxBank=defensive?jetCombatBank:jetCruiseBank;
  const maxRate=9.81*Math.tan(maxBank)/current;
  const rate=clamp(angle(course-actor.yaw)*.85,-maxRate,maxRate),bankGoal=-Math.atan(rate*current/9.81);
  actor.bank=(actor.bank??0)+clamp((bankGoal-(actor.bank??0))*(1-Math.exp(-dt*2.7)),-dt*1.15,dt*1.15);
@@ -2979,7 +2980,7 @@ function airspaceRoute(p,heading,zones,goal,pace=310){
  let best=heading,cost=Infinity;
  for(const course of angles){let q=p.slice(),a=heading,value=0;
   for(let i=0;i<28;i++){
-   const maxRate=9.81*Math.tan(1.36)/pace;a=angle(a+clamp(angle(course-a),-maxRate*.85,maxRate*.85));q=add(q,[Math.sin(a)*pace*.85,0,-Math.cos(a)*pace*.85]);
+   const maxRate=9.81*Math.tan(jetRouteBank)/pace;a=angle(a+clamp(angle(course-a),-maxRate*.85,maxRate*.85));q=add(q,[Math.sin(a)*pace*.85,0,-Math.cos(a)*pace*.85]);
    const risk=airspaceRisk(q,zones);value+=(risk.count?18+risk.depth*26+(risk.count-1)*4:0)*.85;
    if(i%3===0)value+=Math.max(0,terrainAt(q[0],q[2])+155-q[1])*.16;
   }
