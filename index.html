@@ -1233,6 +1233,7 @@ function updateDeploymentStatus(message=''){
  const plan=recommendedBattlePlan($('balance-air').checked!==false);
  $('deployment-auto-info').textContent='Авто: '+plan.count+' ПВО · волны '+balanceAirWaves[plan.air].join(' / ')+' · главная защита у авиабазы. Авиация ограничена размером своей группы; шанс победы не рассчитан.';
  $('deployment-status').textContent=message||('ПВО: '+deploymentDraft.length+' / '+maxBatteries+' · Истребители: '+draftSquadSize);
+ if(lastDefenseAudit&&lastDefenseAudit.key===JSON.stringify(deploymentDraft))$('deployment-auto-info').textContent+=' Текущая сеть: прикрытие '+lastDefenseAudit.covered+'/'+lastDefenseAudit.total+', укрытые рельефом '+lastDefenseAudit.hidden+'.';
  $('squad-size').value=String(draftSquadSize);
  $('battle-mode').value=draftMode;$('battle-quality').value=String(draftQuality);$('battle-time').value=String(draftTime);
  $('deployment-apply').textContent=draftMode==='observe'?'Начать наблюдение →':'Начать полёт →';
@@ -1324,17 +1325,71 @@ function recommendedBattlePlan(adjustAir=false){
  return {count,air,chance:null,firstLimit,campaignLimit};
 }
 function recommendedDefenseCount(){return recommendedBattlePlan(false).count;}
+function terrainDefenseSight(from,to){
+ const n=Math.max(4,Math.ceil(length(sub(to,from))/85));for(let i=1;i<n;i++){const p=blend(from,to,i/n);if(p[1]<=terrainAt(p[0],p[2])+2)return false;}return true;
+}
+const defenseSupportCache=new Map();
+function defenseSupport(a,b){
+ const distance=Math.hypot(a[0]-b[0],a[1]-b[1]);if(distance<150||distance>Math.min(a[2]==='gun'?flakRange:samRange,b[2]==='gun'?flakRange:samRange)*.86)return false;
+ const ka=a[0].toFixed(2)+','+a[1].toFixed(2),kb=b[0].toFixed(2)+','+b[1].toFixed(2),key=ka<kb?ka+'|'+kb:kb+'|'+ka;if(defenseSupportCache.has(key))return defenseSupportCache.get(key);
+ const ap=batterySite(a[0],a[1])?.p,bp=batterySite(b[0],b[1])?.p;if(!ap||!bp)return false;
+ const visible=terrainDefenseSight(add(ap,[0,12,0]),add(bp,[0,180,0]))&&terrainDefenseSight(add(bp,[0,12,0]),add(ap,[0,180,0]));if(defenseSupportCache.size>24000)defenseSupportCache.clear();defenseSupportCache.set(key,visible);return visible;
+}
+function defensePositionProfile(x,z){
+ const site=batterySite(x,z);if(!site)return null;const p=site.p,ground=terrainAt(x,z);if(p[1]-ground>10)return null;
+ let masked=0,sky=0;for(let i=0;i<8;i++){const a=i*TAU/8,probe=[x+Math.cos(a)*650,0,z+Math.sin(a)*650],h=terrainAt(probe[0],probe[2]);
+  if(!terrainDefenseSight(add(p,[0,10,0]),[probe[0],h+32,probe[2]]))masked++;
+  if(terrainDefenseSight(add(p,[0,10,0]),[probe[0],Math.max(h+220,p[1]+330),probe[2]]))sky++;
+ }return {p,masked,sky,rise:p[1]-ground};
+}
+function auditDefenseLayout(sites){
+ const neighbors=sites.map((a,i)=>sites.reduce((n,b,j)=>n+(i!==j&&defenseSupport(a,b)?1:0),0));
+ const hidden=sites.filter(p=>(defensePositionProfile(p[0],p[1])?.masked??0)>0).length;
+ return {key:JSON.stringify(sites),covered:neighbors.filter(n=>n>0).length,double:neighbors.filter(n=>n>=2).length,hidden,total:sites.length};
+}
+let lastDefenseAudit=null;
 function automaticDefenseLayout(count){
- if(!count)return [];const base=airbases[0],sites=[],baseCount=Math.min(count,Math.max(4,Math.min(20,Math.ceil(count*.55))));
- const add=(x,z,type,spacing=220)=>{if(!batterySite(x,z)||sites.some(p=>Math.hypot(p[0]-x,p[1]-z)<spacing))return false;sites.push([x,z,type]);return true;};
- for(let i=0;i<2000&&sites.length<baseCount;i++){
-  const a=i*2.39996323,r=sites.length%3===2?260+(Math.floor(i/8)%3)*100:550+(Math.floor(i/8)%4)*160;
-  add(base.x+Math.cos(a)*r,base.z+Math.sin(a)*r,sites.length%3===2?'gun':'sam',180);
+ defenseSupportCache.clear();
+ if(!count){lastDefenseAudit=auditDefenseLayout([]);return [];}
+ const base=airbases[0],sites=[],baseCount=Math.min(count,Math.max(4,Math.min(20,Math.ceil(count*.55))));
+ const anchors=[[base.x,base.z],...settlements.map(t=>[t.x,t.z]),...islands.filter(i=>i[4]>80).map(i=>[i[0],i[1]])];
+ const cache=new Map();const candidates=anchor=>{
+  const key=anchor.join(',');if(cache.has(key))return cache.get(key);const pool=[];
+  for(let i=0;i<96;i++){const a=i*2.39996323,r=220+(i%9)*110,x=anchor[0]+Math.cos(a)*r,z=anchor[1]+Math.sin(a)*r,profile=defensePositionProfile(x,z);
+   if(profile&&profile.sky>=4)pool.push({x,z,profile});
+  }cache.set(key,pool);return pool;
+ };
+ const group=(anchor,wanted)=>{
+  const pool=candidates(anchor),members=[],probes=Array.from({length:8},(_,i)=>{const a=i*TAU/8,x=anchor[0]+Math.cos(a)*1100,z=anchor[1]+Math.sin(a)*1100;return [x,terrainAt(x,z)+260,z];}),coverage=probes.map(()=>0);
+  for(let k=0;k<wanted;k++){
+   const type=sites.length%3===2?'gun':'sam';let best=null,bestScore=-Infinity;
+   for(const c of pool){const position=[c.x,c.z,type];if(sites.some(s=>Math.hypot(s[0]-c.x,s[1]-c.z)<210))continue;
+    const links=members.filter(m=>defenseSupport(position,m)).length;if(members.length&&!links)continue;
+    // Founding a cell requires a reachable partner, not an isolated concealed pocket.
+    if(!members.length&&!pool.some(d=>Math.hypot(d.x-c.x,d.z-c.z)>=210&&defenseSupport(position,[d.x,d.z,'sam'])))continue;
+    const visible=probes.map(q=>length(sub(q,c.profile.p))<(type==='gun'?flakRange:samRange)&&terrainDefenseSight(add(c.profile.p,[0,12,0]),q));
+    const gain=visible.reduce((n,v,i)=>n+(v?(coverage[i]===0?1:coverage[i]===1?.4:.03):0),0);
+    const score=gain*3+Math.min(links,2)*2+c.profile.masked*.65+c.profile.sky*.3-c.profile.rise*.08-Math.hypot(c.x-anchor[0],c.z-anchor[1])*.0004;
+    if(score>bestScore){best={position,visible};bestScore=score;}
+   }
+   if(!best)break;sites.push(best.position);members.push(best.position);best.visible.forEach((v,i)=>{if(v)coverage[i]++;});
+  }return members.length;
+ };
+ group(anchors[0],baseCount);
+ for(let i=1;i<anchors.length&&sites.length<count;i++){
+  const remaining=count-sites.length;if(remaining===1){group(anchors[0],1);break;}group(anchors[i],Math.min(4,remaining));
  }
- const anchors=[...settlements.map(t=>[t.x,t.z]),...islands.filter(i=>i[4]>80).map(i=>[i[0],i[1]])];
- for(let i=0;i<5000&&sites.length<count;i++){const anchor=anchors[i%anchors.length],a=i*2.39996323,r=260+(Math.floor(i/anchors.length)%7)*170;add(anchor[0]+Math.cos(a)*r,anchor[1]+Math.sin(a)*r,sites.length%3===2?'gun':'sam',350);}
- if(sites.length<count)for(const p of generateDefenseLayout(96)){if(sites.length>=count)break;add(p[0],p[1],sites.length%3===2?'gun':'sam',100);}
- return sites;
+ // Fill any shortfall from already connected cells rather than isolated random sites.
+ for(let pass=0;pass<4&&sites.length<count;pass++)for(const anchor of anchors){if(sites.length>=count)break;group(anchor,Math.min(4,count-sites.length));}
+ // Remove a singleton tail cell by relocating it beside a covered battery.
+ for(let i=0;i<sites.length;i++)if(sites.length>1&&!sites.some((p,j)=>j!==i&&defenseSupport(sites[i],p))){
+  const original=sites[i];for(let j=0;j<sites.length;j++){if(j===i)continue;let found=false;
+   for(let k=0;k<32;k++){const a=k*2.39996323,p=[sites[j][0]+Math.cos(a)*420,sites[j][1]+Math.sin(a)*420,original[2]],profile=defensePositionProfile(p[0],p[1]);
+    if(!profile||profile.sky<4||sites.some((q,n)=>n!==i&&Math.hypot(q[0]-p[0],q[1]-p[1])<210)||!defenseSupport(p,sites[j]))continue;sites[i]=p;found=true;break;
+   }if(found)break;
+  }
+ }
+ lastDefenseAudit=auditDefenseLayout(sites);return sites;
 }
 function generateDefenseLayout(count){
  const sites=[];let seed=92741+count*19;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -3798,6 +3853,17 @@ function drawMap(){
     map.fillRect(x-size*.5,y-size*.5,size,size);
   }
   if(deploymentOpen){
+    const selectedSite=deploymentDraft[deploymentSelection];
+    if(selectedSite){
+      const [sx,sy]=point([selectedSite[0],0,selectedSite[1]]);
+      map.strokeStyle='#8debd9b0';map.lineWidth=2;map.beginPath();
+      for(const other of deploymentDraft){
+        if(other===selectedSite||!defenseSupport(selectedSite,other))continue;
+        const [tx,ty]=point([other[0],0,other[1]]);map.moveTo(sx,sy);map.lineTo(tx,ty);
+      }
+      map.stroke();map.fillStyle='#badbd9';map.font='12px system-ui';
+      map.fillText('Бирюзовые линии — взаимное прикрытие с учётом рельефа',18,h-48);
+    }
     deploymentDraft.forEach((p,i)=>{
       const [x,y]=point([p[0],0,p[1]]);if(x<-samRange*unit||x>w+samRange*unit||y<-samRange*unit||y>h+samRange*unit)return;
       const selected=i===deploymentSelection;
