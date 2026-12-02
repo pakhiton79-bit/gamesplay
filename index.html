@@ -217,7 +217,7 @@ const airbases=[6].map((island,i)=>({id:i,island,name:['Авиабаза «Со�
 airbases.forEach(base=>{islands[base.island].airbase=base;});
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[8,12,16];
-const samRange=3000,maxBatteries=96;
+const samRange=3000,maxBatteries=96,missileFlightLimit=3000;
 const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2850;
 const roundSpeed=1220;
 const cannonRange=2400,cannonLockCos=Math.cos(Math.PI/60);
@@ -2707,6 +2707,16 @@ function turnDirection(current,wanted,limit){
  let axis=cross(a,b);if(length(axis)<.00001)axis=cross(a,Math.abs(a[1])<.9?[0,1,0]:[1,0,0]);axis=norm(axis);
  return norm(add(scale(a,Math.cos(limit)),scale(cross(axis,a),Math.sin(limit))));
 }
+function advanceMissile(missile,dt){
+ const before=missile.p,speed=length(missile.v),travel=Math.min(speed*dt,Math.max(0,missileFlightLimit-(missile.distanceFlown??0)));
+ missile.stepFraction=speed*dt>0?travel/(speed*dt):1;
+ missile.previous=before;missile.p=add(before,scale(missile.v,speed>0?travel/speed:0));
+ missile.distanceFlown=(missile.distanceFlown??0)+travel;missile.life-=dt;
+ return missile.distanceFlown>=missileFlightLimit-1e-7;
+}
+function expireMissileAtRange(missile){
+ missile.life=0;addSurfaceHit({p:missile.p.slice(),kind:'air'},false);return false;
+}
 function missileSteering(missile,wanted,velocity,dt,hasObjective=true){
  const heading=norm(missile.v),ground=missile.source==='ground';
  missile.launchDirection??=heading.slice();missile.launchOrigin??=missile.p.slice();
@@ -3212,7 +3222,7 @@ function stepDrone(drone,dt,forward){
   const groundContact=surfaceCollision(drone.previous,drone.p,jetAxes(drone.yaw,drone.pitch,drone.bank));
   if(groundContact){drone.charge=0;addAircraftWreck(drone.p,drone.v,jetAxes(drone.yaw,drone.pitch,drone.bank),true);addSurfaceHit({p:groundContact.point,kind:groundContact.kind},true);return;}
   const muzzle=add(drone.p,scale(nose,10));
-  if(!evading&&!forming&&!breaking&&range>droneBreakRange+90&&range<3300&&dot(nose,norm(toPilot))>.92&&
+  if(!evading&&!forming&&!breaking&&range>droneBreakRange+90&&range<missileFlightLimit&&dot(nose,norm(toPilot))>.92&&
     clock>=arena.nextLaunchAt&&!hasIncomingMissile(targetFighter)&&arena.missiles.filter(missile=>missile.hostile&&missile.source==='drone').length<({massive:8,overwhelming:12}[battleSettings.air]??3)){
     const launched=launchMissile(muzzle,nose,'drone',targetFighter);
     if(launched){launched.sourceDrone=drone;drone.lastAttackAt=clock;}
@@ -3264,13 +3274,14 @@ function stepCounterMissile(missile,dt){
  const before=missile.p,heading=norm(missile.v),speed=Math.min(1500,length(missile.v)+dt*470);
  recordTrail(missile,add(before,scale(heading,-missileTail)),1.12,.041);
  const direction=norm(missileSteering(missile,leadDirection(before,target.p,target.v,Math.max(1350,Math.min(1500,speed+200))),speed,dt));
- const step=Math.min(speed*dt,samRange-missile.distanceFlown);missile.previous=before;missile.p=add(before,scale(direction,step));missile.v=scale(direction,speed);missile.distanceFlown+=step;missile.life-=dt;
+ missile.v=scale(direction,speed);const rangeExpired=advanceMissile(missile,dt);
  const surface=projectileSurfaceHit(before,missile.p),end=surface?.end??missile.p;
- if(contacts(before,end,target.previous??target.p,target.p,24)){
+ if(contacts(before,end,target.previous??target.p,blend(target.previous??target.p,target.p,missile.stepFraction*(surface?.t??1)),24)){
   target.life=0;missile.life=0;addSurfaceHit({p:blend(end,target.p,.5),kind:'air'},true);burst(end,true);return false;
  }
  if(surface){projectileImpact(surface,true);return false;}
- return missile.life>0&&missile.distanceFlown<samRange;
+ if(rangeExpired)return expireMissileAtRange(missile);
+ return missile.life>0;
 }
 function defendedSites(){
  const sites=groundUnits.filter(u=>groundState[u.id].hp>0).map(unit=>({key:'unit:'+unit.id,p:add(unit.p,[0,unit.height*.6,0]),v:[0,0,0],priority:airbases.some(b=>Math.hypot(unit.p[0]-b.x,unit.p[2]-b.z)<1500)?-6:unit.battery||unit.powerStation?0:1}));
@@ -3560,20 +3571,16 @@ function stepMissiles(dt,previous){
       missile.v=missileSteering(missile,want,velocity,dt,Boolean(target)||!missile.hadLock);
     }else if(sam||airThreat)missile.v=missileSteering(missile,want,velocity,dt);
     else missile.v=scale(norm(blend(heading,want,Math.min(1,dt*1.72))),velocity);
-    missile.previous=before;
-    missile.p=add(before,scale(missile.v,dt));
-    missile.distanceFlown=(missile.distanceFlown??0)+length(sub(missile.p,before));
-    if(missile.distanceFlown>(missile.hostile?samRange*1.65:friendlyMissileRange*(missile.hadLock?1.4:1))){addSurfaceHit({p:missile.p.slice(),kind:'air'},false);return false;}
-    missile.life-=dt;
+    const rangeExpired=advanceMissile(missile,dt);
     const surface=projectileSurfaceHit(before,missile.p),end=surface?.end??missile.p;
     if(!missile.hostile){
       if(missile.decoy&&(missile.decoy.life<=0||contacts(before,end,missile.decoy.p,missile.decoy.p,22))){addSurfaceHit({p:end,kind:'air'},false);return false;}
       const intercepted=missile.intercept;
-      if(intercepted?.life>0&&contacts(before,end,intercepted.previous??intercepted.p,intercepted.p,22)){
+      if(intercepted?.life>0&&contacts(before,end,intercepted.previous??intercepted.p,blend(intercepted.previous??intercepted.p,intercepted.p,missile.stepFraction*(surface?.t??1)),22)){
         intercepted.life=0;addSurfaceHit({p:intercepted.p.slice(),kind:'air'},true);return false;
       }
       const hit=arena.drones.find(drone=>drone.charge>0&&contacts(before,end,drone.previous,
-        surface?blend(drone.previous,drone.p,surface.t):drone.p,28));
+        blend(drone.previous,drone.p,missile.stepFraction*(surface?.t??1)),28));
       if(hit){
         addAircraftWreck(hit.p,hit.v??[0,0,0],jetAxes(hit.yaw??0,hit.pitch??0,hit.bank??0),true);
         hit.charge=0;
@@ -3584,13 +3591,14 @@ function stepMissiles(dt,previous){
     }else if(missile.decoy){
       if(missile.decoy.life<=0||contacts(before,end,objective,objective,31)){burst(objective,true);return false;}
     }else if(arena.fighters.some(fighter=>{
-      if(fighter.hp<=0||!contacts(before,end,fighter.previous,surface?blend(fighter.previous,fighter.p,surface.t):fighter.p,sam?31:22))return false;
+      if(fighter.hp<=0||!contacts(before,end,fighter.previous,blend(fighter.previous,fighter.p,missile.stepFraction*(surface?.t??1)),sam?31:22))return false;
       damageFighter(fighter,sam?72:45);burst(missile.p,true);return true;
     })){return false;
-    }else if(contacts(before,end,previous,surface?blend(previous,pos,surface.t):pos,sam?31:22)){
+    }else if(contacts(before,end,previous,blend(previous,pos,missile.stepFraction*(surface?.t??1)),sam?31:22)){
       damagePlayer(sam?72:45,'Попадание ракеты по щиту',missile,'missile');burst(missile.p,true);return false;
     }
     if(surface){projectileImpact(surface,true);return false;}
+    if(rangeExpired)return expireMissileAtRange(missile);
     return missile.life>0;
   });
 }
