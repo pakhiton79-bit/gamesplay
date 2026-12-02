@@ -1151,7 +1151,7 @@ const qualityOptions=[
 ];
 let qualityIndex=0,quality=qualityOptions[0];
 const combatMode=()=>mode!=='free';
-const makeGroundState=()=>groundUnits.map(unit=>({hp:unit.battery?6:5,at:null,armedAt:0}));
+const makeGroundState=()=>groundUnits.map(unit=>({hp:unit.battery?(unit.defense==='gun'?12:18):5,at:null,armedAt:0}));
 let groundState=makeGroundState();
 const makePortState=()=>portAssets.map(asset=>({hp:asset.runway!=null?36:asset.airbase!=null?28:7,at:null}));
 let portState=[];
@@ -1163,7 +1163,7 @@ function createArena(){
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false,
     playerMissiles:4,nextPlayerMissileAt:0,autoTarget:null,autoFire:false,
     autoFlareAt:0,autoEvadeUntil:0,autoEvadeSide:1,autoRestartAt:Infinity,
-    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[],playerTarget:null,playerTargetUntil:0,lastAttacker:null,lastAttackAt:-Infinity,controlEpoch:0,wrecks:[],needsWingman:false,traffic:createWorldTraffic(),deferredExplosions:[],baseOps:airbases.map((base,i)=>({nextLaunchAt:clock+18+i*14,launched:0}))};
+    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[],playerTarget:null,playerTargetUntil:0,lastAttacker:null,lastAttackAt:-Infinity,controlEpoch:0,wrecks:[],needsWingman:false,traffic:createWorldTraffic(),deferredExplosions:[],baseOps:airbases.map((base,i)=>({nextLaunchAt:clock+32+i*14,launched:0}))};
 }
 
 
@@ -1231,7 +1231,7 @@ function applyBatteryPositions(positions){
 function updateDeploymentStatus(message=''){
  $('deploy-undo').disabled=!deploymentHistory.length;
  const plan=recommendedBattlePlan($('balance-air').checked!==false);
- $('deployment-auto-info').textContent='Авто: '+plan.count+' ПВО · расчётная доля сил своей стороны '+Math.round(plan.chance*100)+'% · главная защита у авиабазы. Это оценка, не измеренная вероятность победы.';
+ $('deployment-auto-info').textContent='Авто: '+plan.count+' ПВО · волны '+balanceAirWaves[plan.air].join(' / ')+' · главная защита у авиабазы. Авиация ограничена размером своей группы; шанс победы не рассчитан.';
  $('deployment-status').textContent=message||('ПВО: '+deploymentDraft.length+' / '+maxBatteries+' · Истребители: '+draftSquadSize);
  $('squad-size').value=String(draftSquadSize);
  $('battle-mode').value=draftMode;$('battle-quality').value=String(draftQuality);$('battle-time').value=String(draftTime);
@@ -1311,26 +1311,21 @@ function editDeployment(px,py){
  updateDeploymentStatus();drawMap();
 }
 const balanceAirWaves={low:[4,6,8],standard:[8,12,16],high:[12,18,24],massive:[32,48,64],overwhelming:[48,72,96]};
-function estimateBattleBalance(count,air=draftBattleSettings.air){
- const n=Math.max(1,draftSquadSize),own=n*1.8+Math.sqrt(n)*.5;
- const waves=balanceAirWaves[air]??balanceAirWaves.standard;
- const density=.10+.35*smooth(4,64,n),airPower=waves.reduce((a,b)=>a+b,0)*density;
- const tempo={low:.78,standard:1,high:1.2}[draftBattleSettings.sam]??1;
- const suppression=draftBattleSettings.role==='ground'?.8:draftBattleSettings.role==='air'?1.1:1;
- const enemy=airPower+1.05+count*(.22+Math.sqrt(n)*.12)*tempo*suppression;
- return 1/(1+Math.exp(-2*Math.log(own/Math.max(1,enemy))));
-}
 function recommendedBattlePlan(adjustAir=false){
- if(draftMode==='free')return {count:0,air:draftBattleSettings.air,chance:1};
- let best=null,score=Infinity;
- for(const air of adjustAir?Object.keys(balanceAirWaves):[draftBattleSettings.air])for(const count of [4,8,12,16,24,32,48,64,96]){
-  const chance=estimateBattleBalance(count,air),value=Math.abs(chance-.5)+(air===draftBattleSettings.air?0:.012);
-  if(value<score){score=value;best={count,air,chance};}
- }return best;
+ if(draftMode==='free')return {count:0,air:draftBattleSettings.air,chance:null};
+ const n=Math.max(1,draftSquadSize),firstLimit=Math.max(4,Math.floor(n*.55)),campaignLimit=Math.max(18,Math.floor(n*2));
+ const profiles=Object.entries(balanceAirWaves).filter(([key,waves])=>waves[0]<=firstLimit&&waves.reduce((a,b)=>a+b,0)<=campaignLimit);
+ const current=profiles.find(([key])=>key===draftBattleSettings.air);
+ const air=adjustAir?(current?.[0]??profiles.at(-1)?.[0]??'low'):draftBattleSettings.air;
+ const total=balanceAirWaves[air].reduce((a,b)=>a+b,0),load=total/Math.max(1,n);
+ const tempo={low:.8,standard:1,high:1.15}[draftBattleSettings.sam]??1;
+ const desired=Math.max(4,Math.ceil((6+n*.60)*tempo/(load>2?1.35:1)));
+ const count=[4,8,12,16,24,32,48,64,96].find(v=>v>=desired)??96;
+ return {count,air,chance:null,firstLimit,campaignLimit};
 }
 function recommendedDefenseCount(){return recommendedBattlePlan(false).count;}
 function automaticDefenseLayout(count){
- if(!count)return [];const base=airbases[0],sites=[],baseCount=Math.min(count,Math.max(4,Math.min(14,Math.ceil(count*.45))));
+ if(!count)return [];const base=airbases[0],sites=[],baseCount=Math.min(count,Math.max(4,Math.min(20,Math.ceil(count*.55))));
  const add=(x,z,type,spacing=220)=>{if(!batterySite(x,z)||sites.some(p=>Math.hypot(p[0]-x,p[1]-z)<spacing))return false;sites.push([x,z,type]);return true;};
  for(let i=0;i<2000&&sites.length<baseCount;i++){
   const a=i*2.39996323,r=sites.length%3===2?260+(Math.floor(i/8)%3)*100:550+(Math.floor(i/8)%4)*160;
@@ -2826,6 +2821,8 @@ function targetShotBudget(target){
 function tacticalChoices(fighter,air,ground){
  fighter.role=battleSettings.role==='ground'?'strike':battleSettings.role==='air'?'intercept':fighter.id%4===1?'strike':fighter.id%4===3?'cover':'intercept';
  if(fighter.role==='strike'){
+  const available=arena.fighters.filter(f=>f.hp>0).length+(arena.shield>0?1:0);
+  if(air.length>Math.max(4,available*.6))return air;
   const defenses=ground.filter(t=>t.unit?.battery||t.asset?.runway!=null).filter(t=>length(sub(t.p,fighter.p))<9000);
   return defenses.length?defenses:ground.length?ground:air;
  }return air.length?air:ground;
@@ -2994,12 +2991,12 @@ function renderFighters(){
 
 function stepAirbases(){
  if(!combatMode()||arena.finished)return;
- const limit={low:12,standard:20,high:28,massive:76,overwhelming:112}[battleSettings.air];
+ const limit=Math.min({low:12,standard:20,high:28,massive:76,overwhelming:112}[battleSettings.air],Math.max(6,Math.ceil(squadSize*.65)));
  for(const base of airbases){
    const state=arena.baseOps[base.id];if(portState[base.assetId]?.hp<=0||portState[base.runwayId]?.hp<=0||clock<state.nextLaunchAt)continue;
    if(arena.drones.filter(d=>d.charge>0).length>=limit){state.nextLaunchAt=clock+3;continue;}
    const p=[base.x-440,base.y+5,base.z],drone={p,previous:p.slice(),v:[35,0,0],yaw:Math.PI/2,pitch:0,bank:0,turnRate:0,cruise:255,charge:8,chargeUntil:null,breakUntil:0,breakSide:1,nextShotAt:clock+14,dodgeStyle:state.launched%3,dodgeAt:clock+12,dodgeUntil:0,dodgeSide:1,entry:[base.x+1700,base.y+400,base.z],entryUntil:clock+20,takeoffAt:clock,baseId:base.id};
-   arena.drones.push(drone);state.launched++;state.nextLaunchAt=clock+({low:52,standard:36,high:24,massive:18,overwhelming:14}[battleSettings.air]);
+   arena.drones.push(drone);state.launched++;state.nextLaunchAt=clock+({low:60,standard:50,high:40,massive:32,overwhelming:26}[battleSettings.air]);
    if(length(sub(pos,p))<6500)setToast(base.name+' · взлёт противника');
  }
 }
@@ -3663,8 +3660,8 @@ function stepArena(dt,forward,previous){
       arena.airCleared=true;
       setToast('Воздух чист · остались морские и наземные цели');
     }else{
-      arena.nextWaveAt=clock+3.25;
-      setToast('Волна пройдена · щит восстановится');
+      arena.nextWaveAt=clock+12;
+      setToast('Волна пройдена · 12 секунд до следующей');
     }
   }
   if(intercept&&arena.airCleared&&!impact){
