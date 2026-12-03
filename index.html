@@ -224,7 +224,7 @@ const canyonFactory={x:canyonTownSites[1].x,z:-1200};canyonFactory.y=canyonNatur
 const canyonPlatforms=[{...canyonBase,rx:660,rz:210},{...canyonFactory,rx:620,rz:500},...canyonTownSites.map(t=>({...t,y:canyonNaturalHeight(t.x,t.z),rx:270,rz:240}))];
 function canyonHeight(x,z){let y=canyonNaturalHeight(x,z);for(const p of canyonPlatforms){const d=Math.max(Math.abs(x-p.x)/p.rx,Math.abs(z-p.z)/p.rz);if(d<1.3)y=mix(p.y,y,smooth(.88,1.3,d));}return y;}
 function waterHeightAt(x,z){return activeMap==='canyon'&&z<-4820&&z>-13500&&Math.abs(x-canyonCenter(z))<canyonHalf(z)+260&&canyonHeight(x,z)<225?225:0;}
-const spawn = activeMap==='canyon'?[canyonCenter(4500),350,4500]:[0,285,1190];
+const spawn = activeMap==='canyon'?[canyonCenter(6500),350,6500]:[0,285,1190];
 const world={west:-11200,east:11200,north:-14700,south:7300};
 const archipelagoIslands = [
   [-1180,-510,1280,720,475,'cliffs'], [1190,-1380,710,570,307,'harbor'],
@@ -251,7 +251,7 @@ airbases.forEach(base=>{islands[base.island].airbase=base;});
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[8,12,16];
 const samRange=3000,maxBatteries=96,missileFlightLimit=3000;
-const safeEntryMargin=2400,enemyStartDistance=6500,flakRange=2850;
+const safeEntryMargin=activeMap==='canyon'?1400:2400,enemyStartDistance=6500,flakRange=2850;
 const roundSpeed=1220;
 const cannonRange=2400,cannonLockCos=Math.cos(Math.PI/60);
 const cannonLife=(cannonRange+300)/roundSpeed;
@@ -434,7 +434,7 @@ varying vec3 vWorld,vNormal;
 varying vec4 vColor;
 varying float vDepth;
 uniform vec3 uSun,uMoon,uCam;
-uniform float uMode,uOpacity,uDay,uWarm,uSceneTime,uCanyon;
+uniform float uMode,uOpacity,uDay,uWarm,uSceneTime,uCanyon,uFlowT;
 uniform vec4 uBlastA,uBlastB;
 float terrainHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float terrainNoise(vec2 p){
@@ -451,10 +451,12 @@ void main(){
   float spec=pow(max(0.,dot(n,normalize(light+normalize(uCam-vWorld)))),28.);
   vec3 material=vColor.rgb;
   if(uMode>8.5&&uMode<9.5){
-    float streak=terrainNoise(vec2(vWorld.x*.14,vWorld.y*.026+uSceneTime*2.7));
-    vec3 col=mix(vec3(.20,.42,.46),vec3(.87,.94,.92),.5+streak*.5)*mix(vec3(.28,.39,.56),vec3(.93,1.,.98),uDay);
+    if(vColor.r>uFlowT)discard;
+    float fine=1.-smoothstep(300.,1600.,vDepth);
+    float streak=.5+.5*sin(vWorld.x*mix(.07,.6,fine)+sin(vWorld.y*.05+uSceneTime*8.)*.6),foam=.5+.5*sin(vWorld.y*.08+uSceneTime*10.);
+    vec3 col=mix(vec3(.20,.42,.46),vec3(.87,.94,.92),.48+streak*.27+foam*.25)*mix(vec3(.28,.39,.56),vec3(.93,1.,.98),uDay);
     vec3 haze=mix(vec3(.08,.115,.202),mix(vec3(.70,.78,.78),vec3(.91,.61,.47),uWarm),uDay);
-    gl_FragColor=vec4(mix(col,haze,1.-exp(-max(0.,vDepth)*.0001)),.84);return;
+    gl_FragColor=vec4(mix(col,haze,1.-exp(-max(0.,vDepth)*.0001)),.84*smoothstep(0.,.20,vColor.a));return;
   }
   if(uMode>7.5&&uMode<8.5){
     vec3 wave=normalize(vec3(sin(vWorld.x*.023+uSceneTime)*.055,1.,cos(vWorld.z*.027-uSceneTime*.8)*.055));
@@ -803,7 +805,8 @@ const flocks=[
   [360,74,-2090,198,156,.31],[-4230,116,2620,310,256,.22],
   [5880,105,900,264,218,.27],[3600,130,-9850,286,235,.23]
 ];
-const scenerySolids=[],portAssets=[];
+const scenerySolids=[],portAssets=[],sceneryCells=new Map();
+function indexScenerySolids(){sceneryCells.clear();for(const object of scenerySolids){const x0=Math.floor((object.x-object.w*.5-10)/320),x1=Math.floor((object.x+object.w*.5+10)/320),z0=Math.floor((object.z-object.d*.5-10)/320),z1=Math.floor((object.z+object.d*.5+10)/320);for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const key=x+','+z;if(!sceneryCells.has(key))sceneryCells.set(key,[]);sceneryCells.get(key).push(object);}}}
 if(activeMap==='canyon')flocks.splice(0,flocks.length,...[4500,2500,0,-3000,-6500,-10000].map(z=>[canyonCenter(z),waterHeightAt(canyonCenter(z),z)+260,z,140,200,.22]));
 const settlements=[
   {name:'Мыс Лиры',x:-480,z:-160,island:0,heading:-.2},
@@ -844,7 +847,10 @@ for(const town of settlements){
   }
 }
 for(const town of settlements){const generator=groundUnits.find(u=>!u.battery&&u.town===town.name&&(u.variant===3||u.variant===2))??groundUnits.find(u=>!u.battery&&u.town===town.name);if(generator)generator.powerStation=true;}
-if(activeMap==='canyon')for(let i=0;i<8;i++){const anchor=i<6?canyonBase:canyonFactory,x=anchor.x+Math.cos(i*2.39996)*760,z=anchor.z+Math.sin(i*2.39996)*400-(i<6?0:350),y=terrainAt(x,z);groundUnits.push({id:groundUnits.length,p:[x,y+.2,z],base:y-2,width:16,depth:18,height:9,battery:true,defense:i%3===2?'gun':'sam',variant:0,town:i<6?'Авиабаза «Рубеж»':'Промышленная долина',heading:0});}
+if(activeMap==='canyon')for(let i=0;i<8;i++){
+ const valley=i>=4,z=valley?(i<6?1600:-2300):i<3?canyonBase.z+Math.sin(i*2.39996)*400:canyonFactory.z-350,x=valley?canyonCenter(z)+(i%2?230:-230):i<3?canyonBase.x+Math.cos(i*2.39996)*760:canyonFactory.x+760,y=terrainAt(x,z),gun=valley?Boolean(i%2):i===2;
+ groundUnits.push({id:groundUnits.length,p:[x,y+.2,z],base:y-2,width:gun?12:16,depth:gun?12:18,height:gun?5.5:9,battery:true,defense:gun?'gun':'sam',variant:0,town:valley?'Нижний ярус каньона':i<3?'Авиабаза «Рубеж»':'Промышленная долина',heading:0});
+}
 for(const [index,town] of settlements.entries())for(const kind of ['radar','depot']){
  if(groundUnits.filter(u=>u.facility===kind).length>=3)continue;
  for(let attempt=0;attempt<240;attempt++){
@@ -967,18 +973,18 @@ function buildCanyonLandmarks(){
  const concrete=rgba(0xa6a090),dark=rgba(0x59666a),rust=rgba(0xa26b43),white=rgba(0xd0cec1),steel=rgba(0x527478),paint=rgba(0xd7d4be);
  let asset;
  const begin=(name,p,kind,hp=36)=>{asset={id:portAssets.length,name,p,out:[],lights:[],bigStructure:kind,hp};portAssets.push(asset);return asset;};
- const box=(x,y,z,w,h,d,color,solid=true)=>{const horizontal=asset.bigStructure==='bridge',pieces=asset.bigStructure?Math.ceil((horizontal?w:h)/(horizontal?100:40)):1;for(let i=0;i<pieces;i++)blockMesh(asset.out,horizontal?x-w/2+w*(i+.5)/pieces:x,horizontal?y:y+h*i/pieces,z,horizontal?w/pieces:w,horizontal?h:h/pieces,d,color);if(solid)scenerySolids.push({x,y,z,w,h,d,assetId:asset.id,overhang:asset.bigStructure==='bridge'||asset.bigStructure==='dam'});if(asset.airbase!=null){const piece=[];blockMesh(piece,0,0,0,w,h,d,color);asset.pieces.push({p:[x,y,z],data:buffer(piece),roof:y>airbases[asset.airbase].y+15});}};
+ const box=(x,y,z,w,h,d,color,solid=true)=>{const horizontal=asset.bigStructure==='bridge'||asset.bigStructure==='dam',pieces=asset.bigStructure?Math.ceil((horizontal?w:h)/(horizontal?100:asset.bigStructure==='gate'?45:40)):1;for(let i=0;i<pieces;i++)blockMesh(asset.out,horizontal?x-w/2+w*(i+.5)/pieces:x,horizontal?y:y+h*i/pieces,z,horizontal?w/pieces:w,horizontal?h:h/pieces,d,color);if(solid)for(let i=0;i<(horizontal||asset.bigStructure==='gate'?pieces:1);i++)scenerySolids.push({x:horizontal?x-w/2+w*(i+.5)/pieces:x,y:asset.bigStructure==='gate'?y+h*i/pieces:y,z,w:horizontal?w/pieces:w,h:asset.bigStructure==='gate'?h/pieces:h,d,assetId:asset.id,overhang:asset.bigStructure==='bridge'||asset.bigStructure==='dam'});if(asset.airbase!=null){const piece=[];blockMesh(piece,0,0,0,w,h,d,color);asset.pieces.push({p:[x,y,z],data:buffer(piece),roof:y>airbases[asset.airbase].y+15});}};
  const tower=(x,y,z,height,rings)=>{for(let k=0;k<rings.length-1;k++)for(let i=0;i<24;i++){const a=i*TAU/24,b=(i+1)*TAU/24,pt=(a,j)=>[x+Math.cos(a)*rings[j],y+height*j/(rings.length-1),z+Math.sin(a)*rings[j]];quad(asset.out,pt(a,k),pt(b,k),pt(b,k+1),pt(a,k+1),concrete);}scenerySolids.push({x,y,z,w:Math.max(...rings)*1.6,h:height,d:Math.max(...rings)*1.6,assetId:asset.id});};
  for(const [bridgeIndex,z] of [2200,-1800].entries()){
   const cx=canyonCenter(z),deck=1240+bridgeIndex*60;
   for(let s=0;s<3;s++){
-   const x=cx+(s-1)*900;begin((bridgeIndex?'Северный':'Южный')+' виадук · пролёт '+(s+1),[x,deck+8,z],'bridge',36);asset.span=900;
+   const x=cx+(s-1)*900;begin((bridgeIndex?'Северный':'Южный')+' виадук · пролёт '+(s+1),[x,deck+8,z],'bridge',36);asset.span=900;asset.bridgeIndex=bridgeIndex;
    box(x,deck,z,900,16,46,concrete);box(x,deck+16,z,900,.8,38,dark);
    for(const side of [-1,1]){box(x,deck-24,z+side*16,900,24,4,dark);box(x,deck+17,z+side*22,900,3,1.4,white);}
    for(let dx=-420;dx<440;dx+=60){box(x+dx,deck+17,z,30,.1,.6,paint,false);for(const side of [-1,1])box(x+dx,deck+18,z+side*21,1,7,1,rust,false);}
   }
   for(const dx of [-990,-360,360,990]){
-   const x=cx+dx,y=terrainAt(x,z);begin('Опора '+(bridgeIndex+1)+' · '+dx,[x,(y+deck)*.5,z],'support',72);
+   const x=cx+dx,y=terrainAt(x,z);begin('Опора '+(bridgeIndex+1)+' · '+dx,[x,(y+deck)*.5,z],'support',72);asset.bridgeIndex=bridgeIndex;
    for(const side of [-1,1])box(x,y,z+side*16,32,Math.max(20,deck-y),20,concrete);
    box(x,deck-28,z,80,24,54,concrete);
   }
@@ -988,7 +994,7 @@ function buildCanyonLandmarks(){
  begin('ГЭС «Разлом» · гребень',[cx,330,z],'dam',120);asset.span=1120;box(cx,315,z,1120,20,90,concrete);box(cx,335,z,1120,1.2,45,dark);
  for(const dx of [-550,-330,-110,110,330,550]){begin('Контрфорс гидроузла',[cx+dx,180,z],'dam',90);box(cx+dx,70,z,76,245,125,concrete);box(cx+dx,315,z,85,38,32,dark);}
  for(const [i,dx]of [-440,-220,0,220,440].entries()){
-  begin('Шлюз ГЭС · затвор '+(i+1),[cx+dx,210,z+42],'gate',36);asset.spill=[cx+dx,z+64];asset.span=140;
+  begin('Шлюз ГЭС · затвор '+(i+1),[cx+dx,210,z+42],'gate',36);asset.spill=[cx+dx,z+50];asset.span=140;
   box(cx+dx,90,z+40,140,165,14,steel);for(let y=100;y<255;y+=25)box(cx+dx,y,z+49,140,4,4,dark);
  }
  const f=canyonFactory;
@@ -1009,43 +1015,116 @@ function buildCanyonLandmarks(){
  for(let i=0;i<13;i++){const tile=[];blockMesh(tile,0,0,0,80,.17,62,dark);blockMesh(tile,0,.19,0,25,.03,2.5,paint);asset.segments.push({p:[base.x-480+i*80,base.y+.04,base.z],data:buffer(tile)});}
  scenerySolids.push({x:base.x,y:base.y+.02,z:base.z,w:1040,h:.35,d:62,assetId:asset.id});
  return portAssets.map(a=>{
-  const groups=[[],[],[]],axis=a.bigStructure==='bridge'?0:1;let lo=Infinity,hi=-Infinity;for(let j=axis;j<a.out.length;j+=10){lo=Math.min(lo,a.out[j]);hi=Math.max(hi,a.out[j]);}
-  if(a.bigStructure)for(let i=0;i<a.out.length;i+=30){const center=(a.out[i+axis]+a.out[i+10+axis]+a.out[i+20+axis])/3,index=clamp(Math.floor((center-lo)/Math.max(1,hi-lo)*3),0,2);groups[index].push(...a.out.slice(i,i+30));}
-  const fragments=groups.flatMap(data=>{if(!data.length)return [];const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){min[k]=Math.min(min[k],data[j+k]);max[k]=Math.max(max[k],data[j+k]);}const center=min.map((v,k)=>(v+max[k])/2);for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++)data[j+k]-=center[k];return [{center,data:buffer(data)}];});
+  const axis=a.bigStructure==='bridge'||a.bigStructure==='dam'?0:1;let lo=Infinity,hi=-Infinity;for(let j=axis;j<a.out.length;j+=10){lo=Math.min(lo,a.out[j]);hi=Math.max(hi,a.out[j]);}
+  const count=a.bigStructure==='bridge'?9:a.bigStructure==='gate'?4:a.bigStructure==='dam'?Math.max(1,Math.ceil((hi-lo)/100)):Math.min(12,Math.max(3,Math.ceil((hi-lo)/80))),groups=Array.from({length:count},()=>[]);a.segmentCount=count;
+  for(const object of scenerySolids)if(object.assetId===a.id)object.partIndex=clamp(Math.floor(((axis===0?object.x:object.y+object.h*.5)-lo)/Math.max(1,hi-lo)*count),0,count-1);
+  if(a.bigStructure)for(let i=0;i<a.out.length;i+=30){const center=(a.out[i+axis]+a.out[i+10+axis]+a.out[i+20+axis])/3,index=clamp(Math.floor((center-lo)/Math.max(1,hi-lo)*count),0,count-1);groups[index].push(...a.out.slice(i,i+30));}
+  const fragments=groups.flatMap((data,index)=>{if(!data.length)return [];const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){min[k]=Math.min(min[k],data[j+k]);max[k]=Math.max(max[k],data[j+k]);}const center=min.map((v,k)=>(v+max[k])/2);for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++)data[j+k]-=center[k];return [{index,center,size:min.map((v,k)=>Math.max(1,max[k]-v)),data:buffer(data)}];});
   return {data:buffer(a.out),lights:buffer(a.lights),airfield:buffer(a.airfield??[]),fragments};
  });
 }
 function buildReservoir(){
  const out=[];for(let z=-13400;z<-4820;z+=90){const p=(s,dz)=>[canyonCenter(z+dz)+s*(canyonHalf(z+dz)+260),225,z+dz];quad(out,p(-1,0),p(-1,90),p(1,90),p(1,0),rgba(0x406d72));}return out;
 }
-function buildSpillway(){const out=[];quad(out,[-.5,0,0],[.5,0,0],[.5,1,0],[-.5,1,0],rgba(0xd0eceb));return out;}
-function renderCanyonRuin(mesh,asset,state){
- const age=Math.max(0,clock-state.at);
- if(age<9)for(const [i,fragment]of mesh.fragments.entries()){
-  const t=Math.max(0,age-i*.12),p=add(fragment.center,[(i-1)*t*9,-t*t*24,t*8]),floor=terrainAt(p[0],p[2]);
-  if(p[1]>floor-30)draw(fragment.data,p,jetAxes(t*.025,t*.06,(i-1)*t*.07));
+function buildSpillway(){
+ const out=[],vertex=(x,t,side)=>[x*(1+t*.3),side*.14*(1-t)-t*t,t,0,1,0,t,1,1,Math.sqrt(Math.max(0,1-Math.abs(x)*2))];
+ for(const side of [-1,1])for(let j=0;j<24;j++)for(let i=0;i<8;i++){const x=i/8-.5,t=j/24,a=vertex(x,t,side),b=vertex(x+1/8,t,side),c=vertex(x,t+1/24,side),d=vertex(x+1/8,t+1/24,side);out.push(...a,...c,...b,...b,...c,...d);}return out;
+}
+const structuralGravity=9.81;
+function structureFailure(asset,state){
+ if(state.brokenParts)return state;
+ const fragments=graphics.ports[asset.id].fragments,hit=state.impactPoint??asset.p;
+ state.brokenParts=new Set();state.partAt={};state.impactedParts=new Set();
+ const nearest=fragments.reduce((best,f)=>!best||Math.abs(f.center[0]-hit[0])<Math.abs(best.center[0]-hit[0])?f:best,null);state.breakIndex=nearest?.index??0;
+ for(const f of fragments){
+  let broken=true;
+  if(asset.bigStructure==='bridge'){
+   const supported=portAssets.some(a=>a.bigStructure==='support'&&a.bridgeIndex===asset.bridgeIndex&&portState[a.id].hp>0&&Math.abs(a.p[0]-f.center[0])<75),bank=terrainAt(f.center[0],f.center[2])>asset.p[1]-120;
+   broken=Math.abs(f.index-state.breakIndex)<=2&&(f.index===state.breakIndex||!supported&&!bank);
+  }else if(asset.bigStructure==='dam')broken=f.index===state.breakIndex;
+  if(broken){state.brokenParts.add(f.index);state.partAt[f.index]=(state.at??clock)+.18+Math.abs(f.index-state.breakIndex)*.22;}
+ }return state;
+}
+function sceneryObjectActive(object){
+ const state=portState[object.assetId];if(!state||state.hp>0)return true;
+ const asset=portAssets[object.assetId];if(!asset?.bigStructure||!['bridge','dam','gate'].includes(asset.bigStructure))return false;
+ const failure=structureFailure(asset,state);return !failure.brokenParts.has(object.partIndex)||clock<(failure.partAt[object.partIndex]??0)+.2;
+}
+function structureFragmentPose(asset,state,fragment,at=clock){
+ const failure=structureFailure(asset,state);if(!failure.brokenParts.has(fragment.index))return {p:fragment.center,axes:identity,intact:true};
+ const age=at-(failure.partAt[fragment.index]??state.at??at),gate=asset.bigStructure==='gate',bridge=asset.bigStructure==='bridge',hinge=gate?.8:bridge?.65:.5;
+ if(age<=0)return {p:fragment.center,axes:identity,intact:true};
+ const side=fragment.index<failure.breakIndex?-1:1,angle=(gate?.62:bridge?.13:.10)*Math.min(1,age/hinge),pivot=fragment.center.slice();
+ if(bridge)pivot[0]+=side*fragment.size[0]*.5;else pivot[1]-=fragment.size[1]*.5;
+ const hinged=gate?jetAxes(0,angle,0):jetAxes(0,0,side*angle),start=add(pivot,localVector(sub(fragment.center,pivot),hinged)),free=Math.max(0,age-hinge),vx=bridge?side*.7:((fragment.index%3)-1)*.8,vz=gate?7:asset.bigStructure==='dam'?2:.6,down=bridge?6:gate?3:2;
+ let fallTime=0,ground=0,radius=fragment.size[1]*.5;
+ for(let i=0;i<2;i++){const x=start[0]+vx*fallTime,z=start[2]+vz*fallTime;ground=terrainAt(x,z);if(ground<.5&&waterHeightAt(x,z)===0)ground=-8;fallTime=Math.max(0,(-down+Math.sqrt(down*down+2*structuralGravity*Math.max(0,start[1]-ground-radius)))/structuralGravity);}
+ const falling=Math.min(free,fallTime),p=add(start,[vx*falling,-down*falling-.5*structuralGravity*falling*falling,vz*falling]);
+ const landed=age>=hinge&&free>=fallTime,axes=gate?jetAxes(.025*falling,angle+Math.min(falling*.12,1),.03*side):bridge?jetAxes(.008*falling,0,side*(angle+Math.min(.3,falling*.018))):jetAxes(.015*falling,.02*falling,side*(angle+Math.min(.5,falling*.028)));
+ radius=Math.abs(axes[0][1])*fragment.size[0]*.5+Math.abs(axes[1][1])*fragment.size[1]*.5+Math.abs(axes[2][1])*fragment.size[2]*.5;
+ if(landed)p[1]=ground+radius*.65;
+ return {p,axes,landed,contactAt:(failure.partAt[fragment.index]??state.at)+hinge+fallTime,ground};
+}
+function addStructureObstacle(asset,fragment,pose){
+ const sizes=[0,1,2].map(k=>pose.axes.reduce((n,axis,j)=>n+Math.abs(axis[k])*fragment.size[j],0)),bottom=Math.max(pose.ground,pose.p[1]-sizes[1]*.5),object={p:pose.p.slice(),width:sizes[0],depth:sizes[2],top:pose.p[1]+sizes[1]*.5,bottom,assetId:asset.id};
+ arena.structureObstacles.push(object);
+ const x0=Math.floor((object.p[0]-object.width*.5)/320),x1=Math.floor((object.p[0]+object.width*.5)/320),z0=Math.floor((object.p[2]-object.depth*.5)/320),z1=Math.floor((object.p[2]+object.depth*.5)/320);
+ for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const key=x+','+z;if(!arena.debrisCells.has(key))arena.debrisCells.set(key,[]);arena.debrisCells.get(key).push(object);}
+}
+function stepStructureDebris(){
+ arena.structureDust=arena.structureDust.filter(e=>clock-e.at<12);
+ for(const asset of portAssets){const state=portState[asset.id];if(!asset.bigStructure||state.hp>0||clock<(state.at??0))continue;structureFailure(asset,state);
+  for(const f of graphics.ports[asset.id].fragments){if(!state.brokenParts.has(f.index)||state.impactedParts.has(f.index))continue;const pose=structureFragmentPose(asset,state,f);if(!pose.landed)continue;state.impactedParts.add(f.index);
+   addStructureObstacle(asset,f,pose);if(arena.structureDust.length>=40)arena.structureDust.shift();const water=terrainAt(pose.p[0],pose.p[2])<=waterHeightAt(pose.p[0],pose.p[2])+.5;
+   arena.structureDust.push({p:[pose.p[0],water?waterHeightAt(pose.p[0],pose.p[2]):pose.ground,pose.p[2]],at:clock,water,size:clamp(Math.max(f.size[0],f.size[2])*(water?.45:.6),18,120)});
+  }
  }
- if(age>1)for(let i=-1;i<=1;i++){const x=asset.p[0]+i*(asset.span??120)*.3,z=asset.p[2]+35,ground=terrainAt(x,z);draw(graphics.ground.rubble,[x,Math.max(waterHeightAt(x,z),ground),z],identity.map((a,j)=>scale(a,[(asset.span??120)/5,22,38][j])));}
+}
+function renderCanyonRuin(mesh,asset,state){
+ if(length(sub(asset.p,camera.eye))>quality.range+(asset.span??300))return;
+ structureFailure(asset,state);for(const fragment of mesh.fragments){const pose=structureFragmentPose(asset,state,fragment);draw(fragment.data,pose.p,pose.axes);}
+}
+function renderStructureDust(){
+ for(const e of arena.structureDust){const age=clock-e.at,fade=1-smooth(e.water?1:4,e.water?4:12,age);
+  for(let i=0;i<7;i++){const a=i*2.39996,r=e.size*(.2+age*.12),rise=e.water?Math.max(0,age*28-age*age*4.905):age*8,p=add(e.p,[Math.cos(a)*r,rise+4,Math.sin(a)*r]);renderGlare(e.water?graphics.whiteGlare:graphics.structureDust,p,e.size*(.4+age*.12),fade*(e.water?.24:.18));}
+ }
 }
 function renderCanyonWater(){
  draw(graphics.canyonWater,[0,0,0],identity,8);
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  for(const a of portAssets){
-  if(a.spill){const dead=portState[a.id].hp<=0,flow=dead?1:.10,[x,z]=a.spill;if(length(sub([x,120,z],camera.eye))>6500)continue;
-   draw(graphics.spillway,[x,8,z+85],[[dead?125:13,0,0],[0,217,-85],[0,0,1]],9);
-   for(let i=0;i<6;i++){const t=((clock*.32+i/6)%1),p=[x+Math.sin(i*2.7+clock*.4)*flow*35,225-t*t*217,z+t*90];renderGlare(graphics.whiteGlare,p,(dead?34:9)*(1+t),flow*(.22+.12*Math.sin(t*8))*(.45+light.day*.55));}
-   if(dead)for(let i=0;i<5;i++){const t=(clock*.11+i/5)%1;renderGlare(graphics.whiteGlare,[x+Math.sin(i*4.1)*70,25+t*90,z+100+t*70],45+t*60,(1-t)*.14);}
+  if(a.spill){const state=portState[a.id],dead=state.hp<=0,age=Math.max(0,clock-(state.at??clock)),flow=dead?mix(.05,1,smooth(.1,2.2,age)):.015,[x,z]=a.spill;if(length(sub([x,120,z],camera.eye))>6500)continue;
+   const mouth=dead?clamp(terrainAt(x,z)+55,150,210):100;let drop=100,reach=100,ground=0;
+   for(let i=0;i<2;i++){reach=(dead?Math.sqrt(2*structuralGravity*Math.max(10,225-mouth)):8)*Math.sqrt(2*drop/structuralGravity);ground=Math.max(terrainAt(x,z+reach),waterHeightAt(x,z+reach));drop=Math.max(15,mouth-ground);}
+   const travel=Math.sqrt(2*drop/structuralGravity),front=dead?clamp(age/travel,0,1):1;
+   gl.uniform1f(graphics.mesh.u.uFlowT,front);draw(graphics.spillway,[x,mouth,z],[[flow*125,0,0],[0,drop,0],[0,0,reach]],9);
+   if(dead&&front>=.98)for(let i=0;i<7;i++){const t=(clock*.11+i/7)%1;renderGlare(graphics.whiteGlare,[x+Math.sin(i*4.1)*55,ground+7+t*70,z+reach+t*35],25+t*50,(1-t)*.13*flow);}
   }
   if(a.steam&&portState[a.id].hp>0&&length(sub(a.p,camera.eye))<6000)for(let i=0;i<5;i++){const t=(clock*.035+i/5)%1;renderGlare(graphics.whiteGlare,add(a.p,[t*150,105+t*320,t*60]),65+t*100,(1-t)*.13);}
  }
- gl.depthMask(true);gl.disable(gl.BLEND);
+ renderStructureDust();gl.depthMask(true);gl.disable(gl.BLEND);
 }
-let canyonMapRaster=null;
+let canyonCartography=null;
+function makeCanyonCartography(){
+ const levels=[1000,650,300,140],left=[],right=[],bands=levels.map(()=>({left:[],right:[]})),river={left:[],right:[]};
+ const crossing=(z,sign,level,reach)=>{const cx=canyonCenter(z);let lo=0,hi=reach;for(let i=0;i<16;i++){const mid=(lo+hi)*.5;if(terrainAt(cx+sign*mid,z)>level)hi=mid;else lo=mid;}return cx+sign*(lo+hi)*.5;};
+ for(let z=world.north;z<=world.south;z+=40){const cx=canyonCenter(z),reach=canyonHalf(z)+1300;
+  for(const [sign,points]of [[-1,left],[1,right]]){let inside=cx+sign*reach,outside=sign<0?world.west:world.east;if(terrainAt(inside,z)<=0){points.push([cx,z]);continue;}for(let k=0;k<16;k++){const mid=(inside+outside)*.5;if(terrainAt(mid,z)>0)inside=mid;else outside=mid;}points.push([(inside+outside)*.5,z]);}
+  levels.forEach((level,i)=>{bands[i].left.push([crossing(z,-1,level,reach),z]);bands[i].right.push([crossing(z,1,level,reach),z]);});
+  const water=waterHeightAt(cx,z);river.left.push([crossing(z,-1,water,reach),z]);river.right.push([crossing(z,1,water,reach),z]);
+ }
+ const shape=(l,r)=>{const points=l.concat(r.slice().reverse());let path=null;if(typeof Path2D==='function'){path=new Path2D();points.forEach((p,i)=>i?path.lineTo(...p):path.moveTo(...p));path.closePath();}return {points,path};};
+ return {land:shape(left,right),bands:bands.map(b=>shape(b.left,b.right)),river:shape(river.left,river.right)};
+}
 function drawCanyonMap(point,w,h){
- if(!canyonMapRaster){canyonMapRaster=[];for(let j=0;j<88;j++)for(let i=0;i<88;i++){const x=mix(world.west,world.east,i/88),z=mix(world.north,world.south,j/88),height=terrainAt(x,z),water=waterHeightAt(x,z);canyonMapRaster.push({x,z,color:height<=water?(water?'#3b727b':'#234b5b'):height<200?'#877d57':height<650?'#aa805d':height<1100?'#8f6c52':'#b09a77'});}}
- const dx=(world.east-world.west)/88,dz=(world.south-world.north)/88;
- for(const cell of canyonMapRaster){const [x,y]=point([cell.x,0,cell.z]),[x2,y2]=point([cell.x+dx,0,cell.z+dz]);if(x2<0||x>w||y2<0||y>h)continue;map.fillStyle=cell.color;map.fillRect(x,y,x2-x+1,y2-y+1);}
- for(const a of portAssets)if(a.bigStructure==='bridge'||a.bigStructure==='gate'){const [x,y]=point(a.p);map.fillStyle=portState[a.id]?.hp>0?'#d8d8c3':'#765541';map.fillRect(x-9,y-2,18,4);}
+ if(!canyonCartography)canyonCartography=makeCanyonCartography();
+ const {unit}=mapProjection(),origin=point([0,0,0]);map.save();map.translate(...origin);map.scale(unit,unit);
+ const trace=shape=>{if(shape.path)return shape.path;map.beginPath();shape.points.forEach((p,i)=>i?map.lineTo(...p):map.moveTo(...p));map.closePath();return undefined;};
+ map.fillStyle='#a99a7c';const land=trace(canyonCartography.land);land?map.fill(land):map.fill();land?map.clip(land):map.clip();
+ const colors=['#82634e','#9e7b55','#b49d72','#8e9471'];
+ canyonCartography.bands.forEach((band,i)=>{const path=trace(band);map.fillStyle=colors[i];path?map.fill(path):map.fill();if(i<2){map.strokeStyle='#e7d4a84d';map.lineWidth=.75/unit;path?map.stroke(path):map.stroke();}});
+ const river=trace(canyonCartography.river);map.fillStyle='#367b88';river?map.fill(river):map.fill();map.strokeStyle='#a5d4ce99';map.lineWidth=.8/unit;river?map.stroke(river):map.stroke();map.restore();
+ for(const a of portAssets)if(a.bigStructure==='bridge'||a.bigStructure==='gate'){const [x,y]=point(a.p);map.strokeStyle=portState[a.id]?.hp>0?'#e4e6cc':'#6d4f39';map.lineWidth=a.bigStructure==='bridge'?2.4:3;const half=(a.bigStructure==='bridge'?(a.span??900):140)*unit*.5;map.beginPath();map.moveTo(x-half,y);map.lineTo(x+half,y);map.stroke();}map.lineWidth=1;
 }
 function buildLandmarks(){
   scenerySolids.length=0;
@@ -1332,7 +1411,7 @@ let portState=[];
 const blastRadius=76;
 
 function createArena(){
-  return {operation:null,operationCheckedAt:-1,wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],surfaceHits:[],
+  return {structureObstacles:[],debrisCells:new Map(),structureDust:[],operation:null,operationCheckedAt:-1,wave:0,shield:100,drones:[],rounds:[],missiles:[],decoys:[],sparks:[],surfaceHits:[],
     nextWaveAt:null,nextRoundAt:0,queuedShotUntil:-1,nextLaunchAt:0,nextFlareAt:0,flareVolley:0,flarePair:0,shot:0,
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false,
     playerMissiles:4,nextPlayerMissileAt:0,autoTarget:null,autoFire:false,
@@ -1417,6 +1496,7 @@ function createWorldTraffic(){
 }
 function trafficPoint(v,phase){const base=airbases[v.baseId],q=base?[base.x+Math.cos(phase)*v.radius,base.z+45+Math.sin(phase)*6]:townPoint(v.townRef,v.middle+Math.cos(phase)*v.radius,Math.sin(phase)*3);return [q[0],terrainAt(q[0],q[1])+.4,q[1]];}
 function updateWorldTraffic(dt){
+ if(activeMap==='canyon')stepStructureDebris();
  const detonations=arena.deferredExplosions.filter(e=>e.at<=clock);arena.deferredExplosions=arena.deferredExplosions.filter(e=>e.at>clock);
  for(const e of detonations)projectileImpact({p:e.p,kind:'object'},true);
  for(const v of arena.traffic){
@@ -1450,7 +1530,7 @@ function batterySite(x,z){
   const dx=x-unit.p[0],dz=z-unit.p[2],c=Math.cos(unit.heading),sn=Math.sin(unit.heading);
   if(Math.abs(dx*c+dz*sn)<unit.width*.5+8&&Math.abs(dz*c-dx*sn)<unit.depth*.5+9)height=Math.max(height,unit.p[1]+unit.height);
  }
- for(const object of scenerySolids)if(Math.abs(x-object.x)<object.w*.5+8&&Math.abs(z-object.z)<object.d*.5+9)height=Math.max(height,object.y+object.h);
+ for(const object of sceneryCells.get(groundCellKey(x,z))??[])if(sceneryObjectActive(object)&&Math.abs(x-object.x)<object.w*.5+8&&Math.abs(z-object.z)<object.d*.5+9)height=Math.max(height,object.y+object.h);
  return {p:[x,height+.2,z],base:ground-.6};
 }
 function applyBatteryPositions(positions){
@@ -1534,7 +1614,7 @@ function closeDeployment(apply){
  if(!deploymentOpen)return;
  if(apply){
   squadSize=draftSquadSize;battleSettings=normalizeBattleSettings(draftBattleSettings);applyBattleSettings();applyBatteryPositions(deploymentDraft);
-  try{window.localStorage?.setItem(scenarioStorageKey,JSON.stringify({version:2,positions:deploymentDraft,squadSize,battleSettings}));}catch{}
+  try{window.localStorage?.setItem(scenarioStorageKey,JSON.stringify({version:2,defenseVersion:2,positions:deploymentDraft,squadSize,battleSettings}));}catch{}
  }
  deploymentOpen=false;wideMap=deploymentWasWide;deploymentPointer=null;deploymentHover=null;
  $('map-toggle').textContent=wideMap?worldMapLabel:'Радар';$('map-toggle').setAttribute('aria-pressed',wideMap);
@@ -1617,7 +1697,7 @@ function defensePower(geometry,settings,n){
 }
 function battlePower(sites,settings,n){
  const waves=battleWavesFor(settings,n),base=airbaseSchedule(settings,n),reserves=Math.min(n*.25,Math.max(0,(180-base.delay)/base.interval));
- const air=.5*(waves.reduce((a,b)=>a+b,0)+reserves),naval=.03*Math.min(n,boatRoutes.length),defense=defensePower(defenseGeometry(sites),settings,n),enemy=air+naval+defense;
+ const air=.5*(waves.reduce((a,b)=>a+b,0)+reserves),naval=.16*Math.min(n,boatRoutes.length)*Math.sqrt(8.25/samTempoFor(settings,n).local),defense=defensePower(defenseGeometry(sites),settings,n),enemy=air+naval+defense;
  return {own:n,air,reserves,naval,defense,enemy,ratio:enemy/Math.max(1,n),waves};
 }
 function layoutForBalance(count){
@@ -1667,12 +1747,13 @@ function auditDefenseLayout(sites){
 let lastDefenseAudit=null;
 function automaticDefenseLayout(count,audit=true){
  if(!count){if(audit)lastDefenseAudit=auditDefenseLayout([]);return [];}
- const base=airbases[0],sites=[],baseCount=Math.min(count,Math.max(4,Math.min(20,Math.round(count*.55))));
- const anchors=[[base.x,base.z],...settlements.map(t=>[t.x,t.z]),...islands.filter(i=>i[4]>80).map(i=>[i[0],i[1]])];
+ const base=airbases[0],sites=[],baseCount=activeMap==='canyon'?(count<4?0:Math.min(count,Math.max(2,Math.min(20,Math.round(count*.4))))):Math.min(count,Math.max(4,Math.min(20,Math.round(count*.55))));
+ const lowAnchors=activeMap==='canyon'?[1600,-2300,-4200].map(z=>Object.assign([canyonCenter(z),z],{canyonFloor:true})):[];
+ const anchors=[[base.x,base.z],...lowAnchors,...settlements.map(t=>[t.x,t.z]),...islands.filter(i=>i[4]>80).map(i=>[i[0],i[1]])];
  const cache=defenseCandidateCache;const candidates=anchor=>{
-  const key=anchor.join(',');if(cache.has(key))return cache.get(key);const pool=[];
-  for(let i=0;i<96;i++){const a=i*2.39996323,r=220+(i%9)*110,x=anchor[0]+Math.cos(a)*r,z=anchor[1]+Math.sin(a)*r,profile=defensePositionProfile(x,z);
-   if(profile&&profile.sky>=4)pool.push({x,z,profile});
+  const key=anchor.join(',')+(anchor.canyonFloor?':floor':'');if(cache.has(key))return cache.get(key);const pool=[];
+  for(let i=0;i<96;i++){const a=i*2.39996323,r=220+(i%9)*110,z=anchor.canyonFloor?anchor[1]+(Math.floor(i/10)-4)*95:anchor[1]+Math.sin(a)*r,x=anchor.canyonFloor?canyonCenter(z)+(i%2?1:-1)*(190+(i%5)*20):anchor[0]+Math.cos(a)*r,profile=defensePositionProfile(x,z);
+   if(profile&&profile.sky>=(anchor.canyonFloor?2:4)&&(!anchor.canyonFloor||profile.p[1]-waterHeightAt(x,z)<350))pool.push({x,z,profile});
   }cache.set(key,pool);return pool;
  };
  const group=(anchor,wanted)=>{
@@ -1693,7 +1774,7 @@ function automaticDefenseLayout(count,audit=true){
  };
  group(anchors[0],baseCount);
  for(let i=1;i<anchors.length&&sites.length<count;i++){
-  const remaining=count-sites.length;if(remaining===1){group(anchors[0],1);break;}group(anchors[i],Math.min(4,remaining));
+  const remaining=count-sites.length;if(remaining===1){group(activeMap==='canyon'?anchors[1]:anchors[0],1);break;}group(anchors[i],Math.min(activeMap==='canyon'&&anchors[i].canyonFloor?2:4,remaining));
  }
  // Fill any shortfall from already connected cells rather than isolated random sites.
  for(let pass=0;pass<4&&sites.length<count;pass++)for(const anchor of anchors){if(sites.length>=count)break;group(anchor,Math.min(4,count-sites.length));}
@@ -1749,7 +1830,7 @@ function restoreScenario(){
  try{
   const saved=JSON.parse(window.localStorage?.getItem(scenarioStorageKey)??'null');
   if(saved&&allowedSquadSizes.includes(saved.squadSize)&&Array.isArray(saved.positions)&&saved.positions.every(p=>Array.isArray(p)&&(p.length===2||p.length===3)&&p.slice(0,2).every(Number.isFinite)&&(p.length===2||['sam','gun'].includes(p[2])))){
-   squadSize=saved.squadSize;battleSettings=restoredBattleSettings(saved);applyBattleSettings();applyBatteryPositions(saved.positions);
+   squadSize=saved.squadSize;battleSettings=restoredBattleSettings(saved);applyBattleSettings();const positions=activeMap==='canyon'&&saved.defenseVersion!==2&&saved.positions.length>=2&&saved.positions.every(p=>terrainAt(p[0],p[1])>550)?automaticDefenseLayout(saved.positions.length):saved.positions;applyBatteryPositions(positions);
   }
  }catch{}
 }
@@ -1787,6 +1868,7 @@ function initializeGraphics(){
   gl.bindBuffer(gl.ARRAY_BUFFER,screen);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const lights=[], droneLights=[], jet=buildJet(lights),ports=buildLandmarks();
+  indexScenerySolids();
   const droneBody=buildEnemyFighter(droneLights);
   portState=makePortState();
   return {
@@ -1799,7 +1881,7 @@ function initializeGraphics(){
     }),
     ports,cars:[buffer(buildCar('fuel',0xc7873e)),buffer(buildCar('truck',0x587d85)),buffer(buildCar('car',0xa34e43)),buffer(buildCar('car',0x769385))],convoyTruck:buffer(buildCar('truck',0x79794f)),townLighting:buildTownLighting(),ground:makeGroundMeshes(),facilities:buildFacilities(),powerPlant:buffer(buildPowerDetails()),
     runwayDamage:buffer(buildRunwayDamage()),windRotor:buffer(buildWindRotor()),roads:buffer(buildTownRoads()),canyonWater:activeMap==='canyon'?buffer(buildReservoir()):null,spillway:buffer(buildSpillway()),
-    boat:buffer(buildBoat()),shipGun:buffer(buildShipGun()),birds:buildBirds(),
+    boat:buffer(buildBoat()),shipGun:buffer(buildShipGun()),shipLauncher:buffer(buildShipLauncher()),birds:buildBirds(),
     jetProxy:buffer(buildAircraftProxy()),jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     droneProxy:buffer(buildEnemyProxy()),drone:buffer(droneBody),droneLights:buffer(droneLights),droneWreck:buildWreck(droneBody,droneLights),
     round:buffer(buildBolt(0xe5c9a1,.53,19)), tracer:buffer(buildBolt(0xffdfaa,.71,30)),
@@ -1807,7 +1889,7 @@ function initializeGraphics(){
     missile:buffer(buildMissile()),missileFire:buffer(buildBolt(0xff8d50,.85,8)),
     playerMissileFire:buffer(buildBolt(0xa3eacb,.85,8)),playerMissileGlow:buffer(buildGlare(0x68dabb)),
     spark:buffer(buildBolt(0xfff0c9,1.1,8)), flash:buffer(buildBolt(0xffab62,2.1,4,true)),
-    shadow:buffer(buildGlare(0x071b20)),glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),
+    shadow:buffer(buildGlare(0x071b20)),glare:buffer(buildGlare(0xff753d)),whiteGlare:buffer(buildGlare(0xffe5ba)),blastSmoke:buffer(buildGlare(0x413b42)),structureDust:buffer(buildGlare(0xb9a68b)),
     spray:buffer(buildGlare(0xb2e9ed)),dust:buffer(buildGlare(0xb58a66)),
     engineFlame:buffer(buildBolt(0x8cb9ff,.46,4.8,true)),engineGlow:buffer(buildGlare(0x8dbaff)),
     exhaust:gl.createBuffer()
@@ -2701,8 +2783,8 @@ function surfaceHeight(point,details){
   let height=Math.max(terrainAt(x,z),waterHeightAt(x,z));
   let kind=height>waterHeightAt(x,z)?'ground':'water';
   let boatId=null,unitId=null,assetId=null,vehicleId=null;
-  for(const object of scenerySolids){
-    if(portState[object.assetId]?.hp<=0)continue;
+  for(const object of sceneryCells.get(groundCellKey(x,z))??[]){
+    if(!sceneryObjectActive(object))continue;
     if(object.overhang&&point[1]<object.y-.1)continue;
     const top=object.y+object.h;
     if(top>height&&Math.abs(x-object.x)<=object.w*.5&&Math.abs(z-object.z)<=object.d*.5){
@@ -2711,6 +2793,7 @@ function surfaceHeight(point,details){
       assetId=object.assetId;
     }
   }
+  for(const object of arena.debrisCells.get(groundCellKey(x,z))??[]){if(point[1]<object.bottom-.1||object.top<=height||Math.abs(x-object.p[0])>object.width*.5||Math.abs(z-object.p[2])>object.depth*.5)continue;height=object.top;kind='object';assetId=object.assetId;}
   for(const unit of groundCells.get(groundCellKey(x,z))??[]){
     const dx=x-unit.p[0],dz=z-unit.p[2],c=Math.cos(unit.heading),s=Math.sin(unit.heading);
     if(Math.abs(dx*c+dz*s)>unit.width*.5||Math.abs(dz*c-dx*s)>unit.depth*.5)continue;
@@ -2758,11 +2841,23 @@ function addSurfaceHit(hit,heavy){
   if(arena.surfaceHits.length>46)arena.surfaceHits.shift();
   if(heavy&&length(sub(p,pos))<1000)playCombatSound(true);
 }
-function canyonDestruction(asset){
- if(!asset.bigStructure)return;
- const count=asset.bigStructure==='bridge'?6:3;
- for(let i=0;i<count&&arena.deferredExplosions.length<24;i++)arena.deferredExplosions.push({p:add(asset.p,[(i-(count-1)/2)*(asset.span??120)/count,4,0]),at:clock+.16+i*.18});
- arena.directorImpact={p:asset.p.slice(),at:clock,priority:6,radius:asset.bigStructure==='bridge'?900:450,hold:8};
+function canyonDestruction(asset,hit=asset.p){
+ if(!asset.bigStructure)return;const state=portState[asset.id];state.impactPoint=hit.slice();structureFailure(asset,state);
+ if(asset.bigStructure==='support')for(const deck of portAssets.filter(a=>a.bigStructure==='bridge'&&a.bridgeIndex===asset.bridgeIndex&&Math.abs(a.p[0]-asset.p[0])<450)){
+  const s=portState[deck.id];if(s.hp>0){s.hp=0;s.at=clock+.4;s.impactPoint=asset.p.slice();structureFailure(deck,s);}const failure=structureFailure(deck,s);for(const f of graphics.ports[deck.id].fragments)if(Math.abs(f.center[0]-asset.p[0])<300&&!failure.brokenParts.has(f.index)){failure.brokenParts.add(f.index);failure.partAt[f.index]=clock+.4;}
+ }
+ if(asset.bigStructure==='dam'&&!asset.name.includes('гребень'))for(const gate of portAssets.filter(a=>a.spill&&Math.abs(a.p[0]-hit[0])<145)){
+  const s=portState[gate.id];if(s.hp>0){s.hp=0;s.at=clock+.6;s.impactPoint=gate.p.slice();structureFailure(gate,s);}
+ }
+ const fall=Math.sqrt(2*Math.max(0,asset.p[1]-terrainAt(asset.p[0],asset.p[2]))/structuralGravity);
+ arena.directorImpact={p:hit.slice(),at:clock,priority:6,radius:asset.bigStructure==='bridge'?900:450,hold:Math.min(22,Math.max(7,fall+4))};
+}
+function canyonDamageAmount(asset,state,p,damage){
+ if(!['bridge','dam'].includes(asset.bigStructure))return damage;
+ const fragments=graphics.ports[asset.id].fragments,part=fragments.reduce((best,f)=>!best||Math.abs(f.center[0]-p[0])<Math.abs(best.center[0]-p[0])?f:best,null);if(!part)return damage;
+ state.localDamage??={};const before=Math.max(0,...Object.values(state.localDamage));state.localDamage[part.index]=(state.localDamage[part.index]??0)+damage;
+ if(state.hp<=0){const failure=structureFailure(asset,state);if(!failure.brokenParts.has(part.index)&&state.localDamage[part.index]>=18){failure.brokenParts.add(part.index);failure.partAt[part.index]=clock+.2;}return 0;}
+ return Math.max(0,Math.max(...Object.values(state.localDamage))-before);
 }
 function destroyAirfield(asset){
  if(asset.airbase==null&&asset.runway==null)return;
@@ -2805,10 +2900,10 @@ function projectileImpact(hit,heavy){
   const {p}=hit, damage=heavy?9:1;
   let destroyed=0,lastName='',infrastructurePoint=null;
   const inBlast=point=>heavy&&Math.hypot(point[0]-p[0],point[2]-p[2])<=blastRadius&&Math.abs(point[1]-p[1])<48;
-  function damageStructure(state,point,name){
+  function damageStructure(state,point,name,amount=damage){
     if(!state||state.hp<=0)return;
     if(!infrastructurePoint||length(sub(point,p))<length(sub(infrastructurePoint,p)))infrastructurePoint=point;
-    state.hp=Math.max(0,state.hp-damage);
+    state.hp=Math.max(0,state.hp-amount);
     if(state.hp)return;
     state.at=clock;
     destroyed++;lastName=name;
@@ -2825,7 +2920,7 @@ function projectileImpact(hit,heavy){
   for(const asset of struckAssets){
     const base=asset.runway!=null?airbases[asset.runway]:null;
     const runwayBlast=base&&heavy&&Math.abs(p[0]-base.x)<560&&Math.abs(p[2]-base.z)<70&&Math.abs(p[1]-base.y)<48;
-    if(asset.id===hit.assetId||inBlast(asset.p)||runwayBlast){const alive=portState[asset.id].hp>0;damageStructure(portState[asset.id],asset.p,asset.name);if(alive&&portState[asset.id].hp<=0){destroyAirfield(asset);canyonDestruction(asset);}}
+    if(asset.id===hit.assetId||inBlast(asset.p)||runwayBlast){const alive=portState[asset.id].hp>0;damageStructure(portState[asset.id],asset.bigStructure?p:asset.p,asset.name,canyonDamageAmount(asset,portState[asset.id],p,damage));if(alive&&portState[asset.id].hp<=0){destroyAirfield(asset);canyonDestruction(asset,p);}}
   }
   for(const boat of waterTraffic){
     const state=fleet[boat.id];
@@ -2866,9 +2961,9 @@ function surfaceCollision(previous,next,axes){
 }
 function chooseSafeEntry(avoidEnemies=false){
  const batteries=groundUnits.filter(u=>u.battery&&groundState[u.id]?.hp>0);
- const enemies=avoidEnemies?arena.drones.filter(d=>d.charge>0):[];
+ const enemies=avoidEnemies?arena.drones.filter(d=>d.charge>0):[],naval=shipGunMounts();
  const clearanceFromThreats=p=>Math.min(Infinity,
-  ...batteries.map(u=>Math.hypot(p[0]-u.p[0],p[2]-u.p[2])-samRange-safeEntryMargin),
+  ...batteries.map(u=>Math.hypot(p[0]-u.p[0],p[2]-u.p[2])-samRange-safeEntryMargin),...naval.map(m=>Math.hypot(p[0]-m.p[0],p[2]-m.p[2])-samRange-700),
   ...enemies.map(d=>Math.hypot(p[0]-d.p[0],p[2]-d.p[2])-enemyStartDistance));
  let best=null,bestScore=Infinity;
  const consider=(x,z)=>{
@@ -3318,6 +3413,7 @@ function defenseAirspace(){
  if(cachedDefenseArena!==arena||cachedDefenseClock!==clock){
   cachedDefenseArena=arena;cachedDefenseClock=clock;
   cachedDefenseZones=groundUnits.filter(u=>u.battery&&groundState[u.id].hp>0).map(u=>({p:add(u.p,[0,u.height+4,0]),range:u.defense==='gun'?flakRange:samRange}));
+  for(const mount of shipGunMounts())cachedDefenseZones.push({p:mount.launchP,range:samRange,naval:true});
  }return cachedDefenseZones;
 }
 function airspaceRisk(p,zones){
@@ -3696,31 +3792,42 @@ function stepGroundDefense(){
  if(launched){chime(233);setToast(launched>1?'Сеть ПВО · '+launched+' пусков':'Пуск ракеты с земли');}
 }
 function shipGunMounts(){
- const mounts=waterTraffic.filter(b=>!b.sunk&&!fleet[b.id].sinking).map(b=>({id:'boat:'+b.id,p:add(b.p,localVector([0,11,-38],jetAxes(b.yaw,0,b.roll))),state:fleet[b.id],aimPoint:add(b.p,[0,4.7,0])}));
- for(const a of portAssets)if(a.ship&&portState[a.id].hp>0)mounts.push({id:'dock:'+a.id,p:add(a.p,[0,10,0]),state:portState[a.id],aimPoint:a.p});
+ const mounts=waterTraffic.filter(b=>!b.sunk&&!fleet[b.id].sinking).map(b=>{const axes=jetAxes(b.yaw,0,b.roll);return {id:'boat:'+b.id,p:add(b.p,localVector([0,5,-13],axes)),launchP:add(b.p,localVector([0,5.4,14],axes)),axes,state:fleet[b.id],aimPoint:add(b.p,[0,4.7,0])};});
+ for(const a of portAssets)if(a.ship&&portState[a.id].hp>0)mounts.push({id:'dock:'+a.id,p:add(a.p,[-23,5,0]),launchP:add(a.p,[23,5.4,0]),axes:jetAxes(-Math.PI/2,0,0),state:portState[a.id],aimPoint:a.p});
  return mounts;
 }
-function shipThreat(mount){
- const actors=[...(arena.shield>0?[{fighter:null,p:pos,v:scale(jetAxes(yaw,pitch,roll)[2],-speed),forward:scale(jetAxes(yaw,pitch,roll)[2],-1)}]:[]),...arena.fighters.filter(f=>f.hp>0).map(f=>({fighter:f,p:f.p,v:f.v,forward:scale(jetAxes(f.yaw,f.pitch,f.bank)[2],-1)}))];
- return actors.map(actor=>({...actor,range:length(sub(actor.p,mount.p))})).filter(actor=>actor.range>=100&&actor.range<=2200&&dot(actor.forward,norm(sub(mount.aimPoint,actor.p)))>=Math.cos(Math.PI/60)&&samLineOfFire(mount.p,actor.p)).sort((a,b)=>a.range-b.range)[0]??null;
+function navalAircraft(){return [...(arena.shield>0?[{fighter:null,p:pos,v:scale(jetAxes(yaw,pitch,roll)[2],-speed)}]:[]),...arena.fighters.filter(f=>f.hp>0).map(f=>({fighter:f,p:f.p,v:f.v}))];}
+function shipThreat(mount,rangeLimit=2800){
+ return navalAircraft().map(actor=>({...actor,range:length(sub(actor.p,mount.p))})).filter(actor=>actor.range>=100&&actor.range<=rangeLimit&&samLineOfFire(mount.p,actor.p)).sort((a,b)=>a.range-b.range)[0]??null;
 }
 function stepShipDefense(){
  if(!combatMode()||arena.finished)return;
- for(const mount of shipGunMounts()){
-  const state=mount.state;if(clock<(state.shipNextAt??0)||arena.rounds.filter(r=>r.source==='flak').length>=128)continue;
-  const actor=shipThreat(mount);
-  if(!actor){state.shipBurst=0;state.shipTarget=null;state.shipNextAt=clock+.12;continue;}
-  const target=actor.p,velocity=actor.v,range=actor.range;state.shipTarget=actor.fighter;
+ const aircraft=navalAircraft(),mounts=shipGunMounts(),tempo=samTempo(),active=arena.missiles.filter(m=>m.hostile&&m.source==='ground'&&m.life>0),reserved=new Set(active.filter(m=>m.counterMissile).map(m=>m.counterMissile));
+ for(const mount of mounts){const state=mount.state;
+  if(clock>=(state.shipSamAt??0)&&clock>=(state.shipScanAt??0)&&active.length<tempo.cap){
+   state.shipScanAt=clock+.3;
+   const incoming=arena.missiles.filter(m=>!m.hostile&&m.life>0&&!reserved.has(m)&&(m.boatId!=null||m.assetId!=null&&portAssets[m.assetId]?.ship)&&length(sub(m.p,mount.launchP))>120&&length(sub(m.p,mount.launchP))<samRange&&samLineOfFire(mount.launchP,m.p)).sort((a,b)=>length(sub(a.p,mount.launchP))-length(sub(b.p,mount.launchP)))[0];
+   let missile=null;
+   if(incoming){missile=launchCounterMissile({id:null},mount.launchP,incoming);reserved.add(incoming);}
+   else{const actors=aircraft.filter(a=>!hasIncomingMissile(a.fighter)&&length(sub(a.p,mount.launchP))>=250&&length(sub(a.p,mount.launchP))<=samRange&&samLineOfFire(mount.launchP,a.p)).sort((a,b)=>length(sub(a.p,mount.launchP))-length(sub(b.p,mount.launchP)));const actor=actors[0];if(actor)missile=launchMissile(mount.launchP,norm(add(norm(sub(actor.p,mount.launchP)),[0,.42,0])),'ground',actor.fighter);}
+   if(missile){missile.shipId=mount.id;active.push(missile);state.shipSamAt=clock+tempo.local*1.25;if(clock>=(arena.nextNavalWarningAt??0)){arena.nextNavalWarningAt=clock+4;setToast('Корабельная ПВО · пуск ракеты');chime(233);}}
+  }
+  if(clock<(state.shipNextAt??0)||arena.rounds.filter(r=>r.source==='flak').length>=128)continue;
+  const candidates=aircraft.map(a=>({...a,range:length(sub(a.p,mount.p))})).filter(a=>a.range>=100&&a.range<=2800&&samLineOfFire(mount.p,a.p));
+  const score=a=>a.range+mounts.filter(m=>m!==mount&&m.state.shipTracking&&clock-(m.state.shipTargetAt??-10)<.5&&m.state.shipTarget===a.fighter).length*450;
+  const actor=candidates.sort((a,b)=>score(a)-score(b))[0];if(!actor){state.shipBurst=0;state.shipTracking=false;state.shipNextAt=clock+.2;continue;}
+  state.shipTracking=true;state.shipTargetAt=clock;state.shipTarget=actor.fighter;
   if(!(state.shipBurst>0)){state.shipBurst=4;state.shipPrecise=Math.random()<({low:.15,standard:.24,high:.34}[battleSettings.sam]);}
-  const aim=leadDirection(mount.p,target,velocity,1450),axes=directionAxes(aim),a=Math.random()*TAU,spread=state.shipPrecise?Math.random()*.003:.04+Math.random()*.035;
+  const aim=leadDirection(mount.p,actor.p,actor.v,1450),axes=directionAxes(aim),a=Math.random()*TAU,spread=state.shipPrecise?Math.random()*.003:.04+Math.random()*.035;
   const direction=norm(add(aim,add(scale(axes[0],Math.cos(a)*spread),scale(axes[1],Math.sin(a)*spread))));
-  arena.rounds.push({p:add(mount.p,scale(aim,7)),v:scale(direction,1450),life:Math.min(2.2,range/1450+.4),hostile:true,tracer:true,source:'flak',shipId:mount.id,intendedFighter:actor.fighter,damage:10});
+  arena.rounds.push({p:add(mount.p,scale(aim,7)),v:scale(direction,1450),life:Math.min(2.6,actor.range/1450+.4),hostile:true,tracer:true,source:'flak',shipId:mount.id,intendedFighter:actor.fighter,damage:10});
   state.shipAim=aim;state.shipMuzzleUntil=clock+.065;state.shipBurst--;state.shipNextAt=clock+(state.shipBurst>0?.12:3.2);
  }
 }
+function buildShipLauncher(){const out=[],hull=rgba(0x768c85);blockMesh(out,0,-1.7,0,3.8,1.8,4.8,hull);for(const x of [-.9,.9])for(const z of [-1.4,0,1.4])blockMesh(out,x,.1,z,1.4,.15,1,rgba(0x293f47));return out;}
 function renderShipDefense(){
  for(const m of shipGunMounts()){
-  if(length(sub(m.p,camera.eye))>quality.range)continue;draw(graphics.shipGun,m.p,identity);
+  if(length(sub(m.p,camera.eye))>quality.range)continue;draw(graphics.shipGun,m.p,m.axes);draw(graphics.shipLauncher,m.launchP,m.axes);
   draw(graphics.ground.flakBarrels,add(m.p,[0,1.2,0]),directionAxes(m.state.shipAim??[0,.1,-1]));
  }
 }
@@ -4246,7 +4353,7 @@ function drawMap(){
   for(let y=((h*.5-centerZ*unit)%interval+interval)%interval;y<h;y+=interval){
     map.beginPath();map.moveTo(0,y);map.lineTo(w,y);map.stroke();
   }
-  for(const island of islands){
+  for(const island of activeMap==='canyon'?[]:islands){
     const [x,z,rx,rz,,profile]=island;
     const [px,py]=point([x,0,z]);
     if(px<-rx*unit*1.2||px>w+rx*unit*1.2||py<-rz*unit*1.2||py>h+rz*unit*1.2)continue;
@@ -4366,11 +4473,11 @@ function drawMap(){
     const [x,y]=point(target.p);if(x<8||x>w-8||y<8||y>h-8)continue;map.strokeStyle='#ffdb83';map.fillStyle='#ffdb8333';map.lineWidth=2;map.beginPath();map.moveTo(x,y-8);map.lineTo(x+8,y);map.lineTo(x,y+8);map.lineTo(x-8,y);map.closePath();map.fill();map.stroke();map.fillStyle='#ffe2a2';map.font='bold 11px system-ui';map.fillText(String(i+1),x+11,y-6);map.lineWidth=1;
   }
   map.fillStyle='#e9c687';for(const v of arena.traffic){if(v.hp<=0)continue;const [x,y]=point(v.p);if(x>4&&x<w-4&&y>4&&y<h-4)map.fillRect(x-1.5,y-1.5,3,3);}
-  map.fillStyle='#80c5c6';
+  map.fillStyle='#edbd78';
   for(const boat of waterTraffic){
     if(boat.sunk)continue;
     const [x,y]=point(boat.p);
-    if(x>=5&&x<=w-5&&y>=5&&y<=h-5)map.fillRect(x-2.5,y-1.5,5,3);
+    if(x>=5&&x<=w-5&&y>=5&&y<=h-5){map.save();map.translate(x,y);map.rotate(boat.yaw);map.beginPath();map.moveTo(0,-5);map.lineTo(3,-1);map.lineTo(2.5,4);map.lineTo(-2.5,4);map.lineTo(-3,-1);map.closePath();map.fill();map.restore();}
   }
   const [pilotX,pilotY]=point(pos);
   map.save();map.translate(clamp(pilotX,8,w-8),clamp(pilotY,8,h-8));map.rotate(yaw);
@@ -4880,7 +4987,7 @@ $('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
 function changeSetupMap(){
  if(started||!deploymentOpen)return;const next=$('battle-map').value;if(!['canyon','archipelago'].includes(next)||next===activeMap)return;
- try{window.localStorage?.setItem(scenarioStorageKey,JSON.stringify({version:2,positions:deploymentDraft,squadSize:draftSquadSize,battleSettings:draftBattleSettings}));}catch{}
+ try{window.localStorage?.setItem(scenarioStorageKey,JSON.stringify({version:2,defenseVersion:2,positions:deploymentDraft,squadSize:draftSquadSize,battleSettings:draftBattleSettings}));}catch{}
  try{window.localStorage?.setItem('lyra-setup-handoff',JSON.stringify({target:next,mode:draftMode,quality:draftQuality,time:draftTime,size:draftSquadSize,settings:{formation:draftBattleSettings.formation,spacing:draftBattleSettings.spacing,role:draftBattleSettings.role,air:draftBattleSettings.air,sam:draftBattleSettings.sam}}));}catch{}
  $('setup-title').textContent='Открываю карту…';
  const url=new URL(window.location.href);url.searchParams.set('map',next);window.location.href=url.href;
