@@ -69,8 +69,10 @@
 .battle-settings h3{margin:0;font-size:17px;font-weight:600}.battle-settings label{display:grid;gap:5px;font-size:12px;color:#c8dcd6}.battle-settings select{width:100%;min-height:37px;border:1px solid #66877e88;border-radius:7px;padding:7px 9px;background:#18333d;color:#edf6ee;font:inherit;font-size:13px;cursor:pointer}.battle-settings select:focus-visible{outline:2px solid #c4edda;outline-offset:2px}#battle-summary{font-size:11px!important;color:#a9c6bf!important;line-height:1.5!important}.battle-settings{gap:11px}
 @media(max-width:760px){.battle-settings{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:12px}.battle-settings>:is(h3,p,.deployment-buttons){grid-column:1/-1}}
 .stage.battle-running .modes{display:none}.pause #prepare-battle{display:block;margin:14px auto 0}
-.operation-card{margin-top:12px;padding:12px;border:1px solid #d5b77b80;border-radius:8px;background:linear-gradient(135deg,#263a3f,#172930);color:#ede8d9}.operation-card small{color:#d8bc85;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.operation-card h3{margin:5px 0 8px;font-size:16px}.operation-card ol{margin:0;padding-left:19px;font-size:12px;line-height:1.55}.operation-card li{padding-left:3px;color:#97aaa9}.operation-card li.active{color:#ffe0a0}.operation-card li.done{color:#91d7b8}.operation-card p{font-size:12px;line-height:1.4;margin:8px 0;color:#d4dfd9}.operation-card button{min-height:30px;font-size:12px;width:100%}.stage.deploying .operation-card{display:none!important}.stage.cinema-clean .operation-card{display:block}.stage.cinema-clean .operation-card ol{display:none}.stage.cinema-clean .operation-card h3{font-size:13px;margin:3px 0}.stage.cinema-clean .operation-card{padding:9px}.operation-help{color:#dfcb9f!important}#deployment-balance{grid-column:1/-1}
+.operation-card{margin-top:12px;padding:12px;border:1px solid #d5b77b80;border-radius:8px;background:linear-gradient(135deg,#263a3f,#172930);color:#ede8d9}.operation-card small{color:#d8bc85;font-size:10px;letter-spacing:.1em;text-transform:uppercase}.operation-card h3{margin:5px 0 8px;font-size:16px}.operation-card ol{margin:0;padding-left:19px;font-size:12px;line-height:1.55}.operation-card li{padding-left:3px;color:#97aaa9}.operation-card li.active{color:#ffe0a0}.operation-card li.done{color:#91d7b8}.operation-card p{font-size:12px;line-height:1.4;margin:8px 0;color:#d4dfd9}.operation-card button{min-height:30px;font-size:12px;width:100%}.stage.deploying .operation-card{display:none!important}.stage.cinema-clean .operation-card{display:block}.stage.cinema-clean .operation-card ol{display:block}.stage.cinema-clean .operation-card h3{font-size:13px;margin:3px 0}.stage.cinema-clean .operation-card{padding:9px}.operation-help{color:#dfcb9f!important}#deployment-balance{grid-column:1/-1}
 @media(max-width:700px){.operation-card{padding:7px;margin-top:7px}.operation-card h3{font-size:12px}.operation-card ol,.operation-card p{font-size:10px}.operation-card small{font-size:9px}.operation-card button{padding:3px;min-height:28px;font-size:10px}}
+.mission-banner{position:absolute;left:24px;top:160px;width:300px;padding:12px 15px;border-left:3px solid #ffdc8c;border-radius:0 8px 8px 0;background:linear-gradient(100deg,#152b33ef,#152b33d6);box-shadow:0 4px 24px #05192240;pointer-events:none}.mission-banner small{display:block;color:#e5c789;letter-spacing:.1em;font-size:10px;text-transform:uppercase}.mission-banner strong{display:block;color:#fff0c8;font-size:18px;line-height:1.25;margin:5px 0}.mission-banner span{display:block;color:#d4e4df;font-size:12px;line-height:1.5}.mission-waypoint{position:absolute;left:0;top:0;padding:5px 9px;border:1px solid #ffe2a2;background:#283024e8;border-radius:5px;color:#ffe5a7;font-size:12px;white-space:nowrap;will-change:transform;pointer-events:none}.mission-waypoint:before{content:'◇';margin-right:6px}.stage.deploying :is(.mission-banner,.mission-waypoint){display:none!important}.stage.cinema-clean .mission-banner{top:84px}
+@media(max-width:700px){.mission-banner{left:9px;top:115px;width:calc(100% - 180px);min-width:132px;padding:8px}.mission-banner strong{font-size:13px}.mission-banner small{font-size:9px}.mission-banner span{font-size:10px}.stage.cinema-clean .mission-banner{top:65px}.mission-waypoint{font-size:10px;max-width:175px;white-space:normal}}
 </style>
 </head>
 <body>
@@ -78,7 +80,7 @@
   <section class="stage" id="stage" aria-label="Игровой экран" tabindex="-1">
     <canvas class="scene" id="scene" aria-hidden="true"></canvas><canvas class="scene flow" id="flow" aria-hidden="true"></canvas><div class="vignette"></div>
   <header class="top">
-    <div class="brand"><div class="mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3l2.5 7 6.5 5v2l-7-2.5v4l2 2h-8l2-2v-4L3 17v-2l6.5-5z"/></svg></div><div><strong>Тихий горизонт</strong><small>Архипелаг Лира</small></div></div>
+    <div class="brand"><div class="mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3l2.5 7 6.5 5v2l-7-2.5v4l2 2h-8l2-2v-4L3 17v-2l6.5-5z"/></svg></div><div><strong>Тихий горизонт</strong><small id="world-name">Каньон Разлом</small></div></div>
     <div class="actions">
       <button class="icon" id="time" type="button" aria-label="Закат. Перейти к следующему времени суток" title="Сменить время суток"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path id="time-icon" d="M3 16h18M5 20h14M7 13a5 5 0 0 1 10 0M12 4v2m-6 1 1 2m11-2-1 2"/></svg><span id="time-label">Закат</span></button>
       <button class="icon" id="sound" type="button" aria-label="Включить звук" aria-pressed="false" title="Звук"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="sound-wave" d="m17 10 4 4m0-4-4 4"/></svg><span>Звук</span></button>
@@ -120,8 +122,8 @@
           <button class="mode" id="deployment-fill" type="button">Расставить выбранное количество</button>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
           <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца: ракеты — 3 км, зенитные пушки — 2,85 км.</p>
-          <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3>
-            <label for="battle-operation">Сценарий<select id="battle-operation"><option value="classic">Полная зачистка</option><option value="random">Случайная операция</option><option value="breakthrough">Прорыв · радары и авиабаза</option><option value="naval">Морской рейд · берег и флот</option><option value="supply">Срыв снабжения · конвой и склады</option></select></label><p class="operation-help" id="operation-brief"></p>
+          <div class="deployment-squad battle-settings"><h3>Настройки перед боем</h3><label for="battle-map">Карта<select id="battle-map"><option value="canyon">Разлом · каньон и гидроузел</option><option value="archipelago">Лира · архипелаг</option></select></label><p id="map-description"></p>
+            <label for="battle-operation">Сценарий<select id="battle-operation"><option value="canyon" id="operation-canyon-option">Разлом · виадук, завод, ГЭС</option><option value="classic">Полная зачистка</option><option value="random">Случайная операция</option><option value="breakthrough">Прорыв · радары и авиабаза</option><option value="naval">Морской рейд · берег и флот</option><option value="supply">Срыв снабжения · конвой и склады</option></select></label><p class="operation-help" id="operation-brief"></p>
             <label for="battle-mode">Режим<select id="battle-mode"><option value="observe">Наблюдение</option><option value="intercept">Играть самому</option><option value="free">Свободный полёт</option></select></label>
             <label for="battle-quality">Графика<select id="battle-quality"><option value="0">Авто</option><option value="1">Экономно</option><option value="2">Баланс</option><option value="3">Высокая</option></select></label>
             <label for="battle-time">Время начала<select id="battle-time"><option value="0">Рассвет</option><option value="1">День</option><option value="2">Закат</option><option value="3">Ночь</option></select></label>
@@ -145,6 +147,7 @@
         <section class="operation-card" id="operation-card" hidden aria-label="Задачи операции"><small id="operation-kicker">Операция</small><h3 id="operation-title"></h3><ol><li id="operation-step-0"></li><li id="operation-step-1"></li><li id="operation-step-2"></li></ol><p id="operation-detail"></p><button class="mode" id="operation-focus" type="button">Показать текущую цель</button></section>
         <div class="stunts"><div class="stunt"><span>Бочка</span><span id="roll-progress">0%</span></div><div class="stunt"><span>Мёртвая петля</span><span id="loop-progress">0%</span></div></div>
       </aside>
+      <div class="mission-banner" id="mission-banner" hidden><small id="mission-label"></small><strong id="mission-current"></strong><span id="mission-route"></span></div><div class="mission-waypoint" id="mission-waypoint" hidden aria-hidden="true"></div>
       <div class="marker" id="marker" hidden aria-hidden="true"></div>
       <div class="intro" id="intro">
         <div class="eyebrow">Мир в движении</div><h1>Тихий<br>горизонт</h1>
@@ -197,9 +200,26 @@ const blend = (a,b,t) => a.map((x,i) => mix(x,b[i],t));
 const angle = x => Math.atan2(Math.sin(x),Math.cos(x));
 const rgba = (hex,alpha=1) => [16,8,0].map(n => ((hex >> n)&255)/255).concat(alpha);
 
-const spawn = [0,285,1190];
+const activeMap=(()=>{try{return new URLSearchParams(window.location?.search??'').get('map')==='archipelago'?'archipelago':'canyon';}catch{return 'canyon';}})();
+const worldMapLabel=activeMap==='canyon'?'Разлом':'Архипелаг';$('world-name').textContent=activeMap==='canyon'?'Каньон «Разлом»':'Архипелаг Лира';
+const scenarioStorageKey=activeMap==='canyon'?'lyra-scenario-canyon':'lyra-scenario';
+const canyonCenter=z=>1200*Math.sin((z+1200)/3000)+320*Math.sin(z/1450);
+const canyonHalf=z=>320+1000*(1-smooth(-6200,-5100,z));
+const canyonTownSites=[{name:'Южный перевал',x:canyonCenter(2900)+1650,z:2900},{name:'Промышленная долина',x:canyonCenter(-1200)+2050,z:-1200},{name:'Посёлок у ГЭС',x:canyonCenter(-4300)-1850,z:-4300},{name:'Северная пристань',x:canyonCenter(-9000)+2400,z:-9000},{name:'Западный гарнизон',x:-5500,z:-11000}];
+function canyonNaturalHeight(x,z){
+ const d=Math.abs(x-canyonCenter(z)),edge=(1-smooth(.86,1.04,Math.hypot(x/10800,(z+2800)/11600)))*smooth(-11200,-10400,x)*(1-smooth(10400,11200,x))*smooth(-14700,-13900,z)*(1-smooth(6500,7300,z));
+ const floor=105+18*Math.sin(z/2100)+220*(1-smooth(-13400,-12100,z));
+ const wall=1000*smooth(canyonHalf(z),canyonHalf(z)+780,d),ridges=(160+100*Math.sin(x*.0014+z*.0005))*smooth(900,1850,d)+95*Math.sin(z*.0019+x*.0007)*smooth(800,1400,d);
+ return (floor+wall+ridges)*smooth(75,155,d)*edge-3;
+}
+const canyonBase={x:-4400,z:-6500};canyonBase.y=canyonNaturalHeight(canyonBase.x,canyonBase.z);
+const canyonFactory={x:canyonTownSites[1].x,z:-1200};canyonFactory.y=canyonNaturalHeight(canyonFactory.x,canyonFactory.z);
+const canyonPlatforms=[{...canyonBase,rx:660,rz:210},{...canyonFactory,rx:620,rz:500},...canyonTownSites.map(t=>({...t,y:canyonNaturalHeight(t.x,t.z),rx:270,rz:240}))];
+function canyonHeight(x,z){let y=canyonNaturalHeight(x,z);for(const p of canyonPlatforms){const d=Math.max(Math.abs(x-p.x)/p.rx,Math.abs(z-p.z)/p.rz);if(d<1.3)y=mix(p.y,y,smooth(.88,1.3,d));}return y;}
+function waterHeightAt(x,z){return activeMap==='canyon'&&z<-4820&&z>-13500&&Math.abs(x-canyonCenter(z))<canyonHalf(z)+260&&canyonHeight(x,z)<225?225:0;}
+const spawn = activeMap==='canyon'?[canyonCenter(4500),350,4500]:[0,285,1190];
 const world={west:-11200,east:11200,north:-14700,south:7300};
-const islands = [
+const archipelagoIslands = [
   [-1180,-510,1280,720,475,'cliffs'], [1190,-1380,710,570,307,'harbor'],
   [1850,-2880,970,790,545,'volcano'], [-1120,-2860,1040,810,472],
   [330,-2490,545,410,30,'atoll'], [-1570,-5070,780,695,347],
@@ -217,7 +237,9 @@ const islands = [
   [5120,3700,1650,900,353,'harbor'],[1790,4870,1910,1220,486],
   [-1190,5830,790,580,39,'atoll']
 ];
-const airbases=[6].map((island,i)=>({id:i,island,name:['Авиабаза «Сокол»','Авиабаза «Буря»','Авиабаза «Восток»'][i],x:islands[island][0],z:islands[island][1],y:islands[island][4]*.49,assetId:null}));
+const islands=activeMap==='canyon'?Array.from({length:32},(_,i)=>[-8400+(i%4)*5600,-13325+Math.floor(i/4)*2750,2800,1375,1900,'canyon']):archipelagoIslands;
+const airbases=(activeMap==='canyon'?[9]:[6]).map((island,i)=>({id:i,island,name:['Авиабаза «Сокол»','Авиабаза «Буря»','Авиабаза «Восток»'][i],x:islands[island][0],z:islands[island][1],y:islands[island][4]*.49,assetId:null}));
+if(activeMap==='canyon')Object.assign(airbases[0],{x:canyonBase.x,z:canyonBase.z,y:canyonBase.y,name:'Авиабаза «Рубеж»'});
 airbases.forEach(base=>{islands[base.island].airbase=base;});
 const surfaceCeiling=Math.max(...islands.map(island=>island[4]))*1.65+110;
 const waveSizes=[8,12,16];
@@ -277,6 +299,7 @@ varying vec3 vRay;
 uniform vec3 uCam,uSun,uMoon;
 uniform float uTime,uDay,uWarm;
 uniform vec4 uIslands[12];
+uniform float uCanyon;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){
   vec2 i=floor(p),f=fract(p);
@@ -357,6 +380,7 @@ void main(){
       coast=max(coast,1.-smoothstep(.86,1.21,length(q)+wobble));
       if(i==4||i==5)lagoon=max(lagoon,1.-smoothstep(.48,.93,length(q)+wobble));
     }
+    if(uCanyon>.5){float center=1200.*sin((p.y+1200.)/3000.)+320.*sin(p.y/1450.);coast=1.-smoothstep(75.,200.,abs(p.x-center));lagoon=0.;}
     vec3 sea=mix(vec3(.055,.255,.304),vec3(.15,.50,.46),coast);
     sea=mix(sea,vec3(.16,.66,.58),lagoon*.82);
     float swell=sin(p.y*.021+p.x*.005+sin(p.x*.013)*1.5+uTime*.71);
@@ -403,7 +427,7 @@ varying vec3 vWorld,vNormal;
 varying vec4 vColor;
 varying float vDepth;
 uniform vec3 uSun,uMoon,uCam;
-uniform float uMode,uOpacity,uDay,uWarm,uSceneTime;
+uniform float uMode,uOpacity,uDay,uWarm,uSceneTime,uCanyon;
 uniform vec4 uBlastA,uBlastB;
 float terrainHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float terrainNoise(vec2 p){
@@ -419,6 +443,20 @@ void main(){
   float lambert=max(0.,dot(n,light));
   float spec=pow(max(0.,dot(n,normalize(light+normalize(uCam-vWorld)))),28.);
   vec3 material=vColor.rgb;
+  if(uMode>8.5&&uMode<9.5){
+    float streak=terrainNoise(vec2(vWorld.x*.14,vWorld.y*.026+uSceneTime*2.7));
+    vec3 col=mix(vec3(.20,.42,.46),vec3(.87,.94,.92),.5+streak*.5)*mix(vec3(.28,.39,.56),vec3(.93,1.,.98),uDay);
+    vec3 haze=mix(vec3(.08,.115,.202),mix(vec3(.70,.78,.78),vec3(.91,.61,.47),uWarm),uDay);
+    gl_FragColor=vec4(mix(col,haze,1.-exp(-max(0.,vDepth)*.0001)),.84);return;
+  }
+  if(uMode>7.5&&uMode<8.5){
+    vec3 wave=normalize(vec3(sin(vWorld.x*.023+uSceneTime)*.055,1.,cos(vWorld.z*.027-uSceneTime*.8)*.055));
+    vec3 eye=normalize(uCam-vWorld);float f=.04+.86*pow(1.-max(0.,dot(wave,eye)),4.);
+    vec3 water=mix(vec3(.045,.17,.19),vec3(.39,.55,.57),f)*mix(vec3(.22,.31,.5),vec3(.93,1.,.96),uDay);
+    water+=vec3(.7,.57,.35)*pow(max(0.,dot(reflect(-eye,wave),uSun)),90.)*.8*uDay;
+    vec3 haze=mix(vec3(.08,.115,.202),mix(vec3(.70,.78,.78),vec3(.91,.61,.47),uWarm),uDay);
+    gl_FragColor=vec4(mix(water,haze,1.-exp(-max(0.,vDepth)*.000099)),1.);return;
+  }
   if(uMode>3.5&&uMode<4.5){
     float distanceToShore=vColor.a,breakup=terrainNoise(vWorld.xz*.075);
     float phase=distanceToShore*19.-uSceneTime*1.35+breakup*.9;
@@ -438,6 +476,7 @@ void main(){
     float close=1.-smoothstep(500.,2200.,vDepth),micro=1.-smoothstep(180.,800.,vDepth);
     float wide=terrainNoise(vWorld.xz*.0038),detail=terrainNoise(vWorld.xz*.042);
     float rock=1.-smoothstep(.52,.90,n.y),grass=smoothstep(.015,.085,material.g-material.r)*(1.-rock);
+    if(uCanyon>.5){float bands=.85+.15*sin(vWorld.y*.055+wide*2.);material=mix(material,vec3(.64,.37,.22)*bands,rock*.65);}
     float strata=sin(vWorld.y*.16+wide*7.+detail*2.1);
     if(rock>.2&&vDepth<1800.){float vertical=terrainNoise(vWorld.xy*.09)*abs(n.z)+terrainNoise(vWorld.zy*.09)*abs(n.x);material*=1.+(vertical-.45)*rock*close*.34;}
     material*=.80+wide*.32+(detail-.5)*.27*close+strata*rock*.12*close;
@@ -549,6 +588,7 @@ function buildJet(lights=[]){
   return out;
 }
 function islandHeight(x,z,island){
+ if(island[5]==='canyon')return canyonHeight(x,z);
  let h=rawIslandHeight(x,z,island);
  if(island[4]>100&&h>30){const ridges=Math.sin(x*.013+Math.sin(z*.007)*1.7)*Math.cos(z*.016-x*.003),cuts=Math.sin(x*.039+z*.021)*Math.sin(z*.031);h+=smooth(30,150,h)*(ridges*9+cuts*3);}
  const base=island.airbase;
@@ -590,15 +630,15 @@ function buildTerrain(terrainIslands=islands,detail=1){
   const basalt=rgba(0x515c55), summit=rgba(0x82887a);
   for(const island of terrainIslands){
     const [cx,cz,rx,rz,height,profile]=island;
-    const steps=Math.round(clamp(Math.max(rx,rz)/18,51,76)*detail);
-    const dx=rx*2.22/steps,dz=rz*2.22/steps;
+    const steps=Math.round(clamp(Math.max(rx,rz)/18,51,76)*detail),extent=profile==='canyon'?1:1.11;
+    const dx=rx*2*extent/steps,dz=rz*2*extent/steps;
     const vertices=Array.from({length:steps+1},(_,j)=>Array.from({length:steps+1},(_,i)=>{
-      const x=cx+rx*1.11*(i*2/steps-1),z=cz+rz*1.11*(j*2/steps-1);
+      const x=cx+rx*extent*(i*2/steps-1),z=cz+rz*extent*(j*2/steps-1);
       const y=islandHeight(x,z,island);
       return [x,y,z];
     }));
-    const rock=profile==='volcano'?rgba(0x685447):basalt;
-    const green=profile==='volcano'?rgba(0x7a6855):profile==='atoll'?rgba(0x719767):moss;
+    const rock=profile==='canyon'?rgba(0x956e56):profile==='volcano'?rgba(0x685447):basalt;
+    const green=profile==='canyon'?rgba(0x8c8764):profile==='volcano'?rgba(0x7a6855):profile==='atoll'?rgba(0x719767):moss;
     const prepared=vertices.map((row,j)=>row.map((p,i)=>{
       const i0=Math.max(0,i-1),i1=Math.min(steps,i+1),j0=Math.max(0,j-1),j1=Math.min(steps,j+1);
       const n=norm([(row[i0][1]-row[i1][1])/((i1-i0)*dx),1,(vertices[j0][i][1]-vertices[j1][i][1])/((j1-j0)*dz)]);
@@ -625,6 +665,10 @@ function buildTerrain(terrainIslands=islands,detail=1){
       const a=prepared[j][i],b=prepared[j+1][i],c=prepared[j][i+1],d=prepared[j+1][i+1];
       face(a,b,c);
       face(c,b,d);
+    }
+    if(profile==='canyon')for(let side=0;side<4;side++)for(let i=0;i<steps;i++){
+      const a=side===0?prepared[0][i]:side===1?prepared[steps][i+1]:side===2?prepared[i+1][0]:prepared[i][steps],b=side===0?prepared[0][i+1]:side===1?prepared[steps][i]:side===2?prepared[i][0]:prepared[i+1][steps];
+      if(Math.min(a[1],b[1])<.1)continue;const c=a.slice(),d=b.slice();c[1]=Math.max(.015,c[1]-90);d[1]=Math.max(.015,d[1]-90);out.push(...a,...c,...b,...b,...c,...d);
     }
   }
   return out;
@@ -680,11 +724,11 @@ function buildForestChunks(island){
  const chunks=new Map(),[cx,cz,rx,rz,,profile]=island;if(profile==='volcano')return [];
  let seed=(Math.trunc(cx*91+cz*73)>>>0)||19;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  let count=0;
- for(let attempt=0;attempt<1800&&count<(profile==='atoll'?80:370);attempt++){
+ for(let attempt=0;attempt<1800&&count<(profile==='atoll'?80:profile==='canyon'?160:370);attempt++){
   const x=cx+(random()*2-1)*rx*.95,z=cz+(random()*2-1)*rz*.95,y=islandHeight(x,z,island);
   const patch=Math.sin(x*.005+Math.sin(z*.003)*2)+Math.cos(z*.006);
-  if(y<5||y>island[4]*.78||patch<-.6||Math.abs(islandHeight(x+8,z,island)-y)>7||Math.abs(islandHeight(x,z+8,island)-y)>7)continue;
-  if(island.airbase&&Math.abs(x-island.airbase.x)<690&&Math.abs(z-island.airbase.z)<230)continue;
+  if(y<Math.max(5,waterHeightAt(x,z)+3)||y>island[4]*.78||patch<-.6||Math.abs(islandHeight(x+8,z,island)-y)>7||Math.abs(islandHeight(x,z+8,island)-y)>7)continue;
+  if(airbases.some(base=>Math.abs(x-base.x)<690&&Math.abs(z-base.z)<230))continue;
   if(groundUnits.some(u=>Math.hypot(x-u.p[0],z-u.p[2])<Math.max(u.width,u.depth)+10)||settlements.some(t=>Math.hypot(x-t.x,z-t.z)<210))continue;
   const key=Math.floor((x-cx+rx)/(rx*.5))+','+Math.floor((z-cz+rz)/(rz*.5));let chunk=chunks.get(key);
   if(!chunk){chunk={p:[x,y,z],near:[],far:[]};chunks.set(key,chunk);}
@@ -722,6 +766,7 @@ const landmarks=[
   {name:'Восточная бухта',x:6640,z:-2970},
   {name:'Южный атолл',x:-1190,z:5830}
 ];
+if(activeMap==='canyon')landmarks.splice(0,landmarks.length,{name:'Южный виадук',x:canyonCenter(2200),z:2200},{name:'Северный виадук',x:canyonCenter(-1800),z:-1800},{name:'ГЭС «Разлом»',x:canyonCenter(-4800),z:-4800},{name:'Водохранилище',x:canyonCenter(-9000),z:-9000},{name:'Промышленный комплекс',x:canyonFactory.x,z:canyonFactory.z});
 const harborDock=(()=>{
   const z=landmarks[1].z;
   let x=620;
@@ -743,12 +788,16 @@ for(const [x,z]of [[-10100,5300],[-7300,5400],[-4800,6000],[-4600,-1500],[-10300
  const route={x,z,rx:240,rz:330,rate:.016,phase:boatRoutes.length*2.39996};
  if(Array.from({length:32},(_,i)=>terrainAt(x+Math.cos(i*TAU/32)*route.rx,z+Math.sin(i*TAU/32)*route.rz)).every(h=>h===0))boatRoutes.push(route);
 }
+if(activeMap==='canyon'){
+ boatRoutes.splice(0,boatRoutes.length,...Array.from({length:10},(_,i)=>{const z=-5700-i*570;return {x:canyonCenter(z),z,rx:240,rz:160,rate:.016+i*.0007,phase:i*2.39996,waterLevel:225};}));
+}
 const flocks=[
   [-410,110,-250,196,107,.34],[462,80,-886,235,142,.28],
   [360,74,-2090,198,156,.31],[-4230,116,2620,310,256,.22],
   [5880,105,900,264,218,.27],[3600,130,-9850,286,235,.23]
 ];
 const scenerySolids=[],portAssets=[];
+if(activeMap==='canyon')flocks.splice(0,flocks.length,...[4500,2500,0,-3000,-6500,-10000].map(z=>[canyonCenter(z),waterHeightAt(canyonCenter(z),z)+260,z,140,200,.22]));
 const settlements=[
   {name:'Мыс Лиры',x:-480,z:-160,island:0,heading:-.2},
   {name:'Порт Ветра',x:1030,z:-1640,island:1,heading:.35,port:true},
@@ -761,6 +810,7 @@ function townPoint(town,along,side){
   const bend=side+Math.sin(along/104)*12;
   return [town.x+c*along-s*bend,town.z+s*along+c*bend];
 }
+if(activeMap==='canyon')settlements.splice(0,settlements.length,...canyonTownSites.map((t,i)=>({...t,island:Math.min(31,Math.max(0,Math.floor((t.z-world.north)/2750)*4+Math.floor((t.x-world.west)/5600))),heading:0,port:false,small:i===3})));
 const groundUnits=[];
 for(const town of settlements){
   let placed=0;
@@ -779,7 +829,7 @@ for(const town of settlements){
     }
     const h=Math.max(...samples),lower=Math.min(...samples);
     if(lower<3||h>420||h-lower>8.5)continue;
-    const battery=placed===0||placed===15;
+    const battery=activeMap!=='canyon'&&(placed===0||placed===15);
     const total=battery?9:variant===2?17+seed%8:variant===3?10+seed%5:8+seed%7;
     groundUnits.push({id:groundUnits.length,p:[x,h+.2,z],base:lower-.8,width:battery&&placed===15?12:width,depth:battery&&placed===15?12:depth,height:battery&&placed===15?5.5:total,
       battery,defense:battery&&placed===15?'gun':'sam',variant,town:town.name,heading});
@@ -787,6 +837,7 @@ for(const town of settlements){
   }
 }
 for(const town of settlements){const generator=groundUnits.find(u=>!u.battery&&u.town===town.name&&(u.variant===3||u.variant===2))??groundUnits.find(u=>!u.battery&&u.town===town.name);if(generator)generator.powerStation=true;}
+if(activeMap==='canyon')for(let i=0;i<8;i++){const anchor=i<6?canyonBase:canyonFactory,x=anchor.x+Math.cos(i*2.39996)*760,z=anchor.z+Math.sin(i*2.39996)*400-(i<6?0:350),y=terrainAt(x,z);groundUnits.push({id:groundUnits.length,p:[x,y+.2,z],base:y-2,width:16,depth:18,height:9,battery:true,defense:i%3===2?'gun':'sam',variant:0,town:i<6?'Авиабаза «Рубеж»':'Промышленная долина',heading:0});}
 for(const [index,town] of settlements.entries())for(const kind of ['radar','depot']){
  if(groundUnits.filter(u=>u.facility===kind).length>=3)continue;
  for(let attempt=0;attempt<240;attempt++){
@@ -905,9 +956,94 @@ function buildTownRoads(){
   }
   return out;
 }
+function buildCanyonLandmarks(){
+ const concrete=rgba(0xa6a090),dark=rgba(0x59666a),rust=rgba(0xa26b43),white=rgba(0xd0cec1),steel=rgba(0x527478),paint=rgba(0xd7d4be);
+ let asset;
+ const begin=(name,p,kind,hp=36)=>{asset={id:portAssets.length,name,p,out:[],lights:[],bigStructure:kind,hp};portAssets.push(asset);return asset;};
+ const box=(x,y,z,w,h,d,color,solid=true)=>{const horizontal=asset.bigStructure==='bridge',pieces=asset.bigStructure?Math.ceil((horizontal?w:h)/(horizontal?100:40)):1;for(let i=0;i<pieces;i++)blockMesh(asset.out,horizontal?x-w/2+w*(i+.5)/pieces:x,horizontal?y:y+h*i/pieces,z,horizontal?w/pieces:w,horizontal?h:h/pieces,d,color);if(solid)scenerySolids.push({x,y,z,w,h,d,assetId:asset.id,overhang:asset.bigStructure==='bridge'||asset.bigStructure==='dam'});if(asset.airbase!=null){const piece=[];blockMesh(piece,0,0,0,w,h,d,color);asset.pieces.push({p:[x,y,z],data:buffer(piece),roof:y>airbases[asset.airbase].y+15});}};
+ const tower=(x,y,z,height,rings)=>{for(let k=0;k<rings.length-1;k++)for(let i=0;i<24;i++){const a=i*TAU/24,b=(i+1)*TAU/24,pt=(a,j)=>[x+Math.cos(a)*rings[j],y+height*j/(rings.length-1),z+Math.sin(a)*rings[j]];quad(asset.out,pt(a,k),pt(b,k),pt(b,k+1),pt(a,k+1),concrete);}scenerySolids.push({x,y,z,w:Math.max(...rings)*1.6,h:height,d:Math.max(...rings)*1.6,assetId:asset.id});};
+ for(const [bridgeIndex,z] of [2200,-1800].entries()){
+  const cx=canyonCenter(z),deck=1240+bridgeIndex*60;
+  for(let s=0;s<3;s++){
+   const x=cx+(s-1)*900;begin((bridgeIndex?'Северный':'Южный')+' виадук · пролёт '+(s+1),[x,deck+8,z],'bridge',36);asset.span=900;
+   box(x,deck,z,900,16,46,concrete);box(x,deck+16,z,900,.8,38,dark);
+   for(const side of [-1,1]){box(x,deck-24,z+side*16,900,24,4,dark);box(x,deck+17,z+side*22,900,3,1.4,white);}
+   for(let dx=-420;dx<440;dx+=60){box(x+dx,deck+17,z,30,.1,.6,paint,false);for(const side of [-1,1])box(x+dx,deck+18,z+side*21,1,7,1,rust,false);}
+  }
+  for(const dx of [-990,-360,360,990]){
+   const x=cx+dx,y=terrainAt(x,z);begin('Опора '+(bridgeIndex+1)+' · '+dx,[x,(y+deck)*.5,z],'support',72);
+   for(const side of [-1,1])box(x,y,z+side*16,32,Math.max(20,deck-y),20,concrete);
+   box(x,deck-28,z,80,24,54,concrete);
+  }
+ }
+ const z=-4800,cx=canyonCenter(z);
+ begin('ГЭС «Разлом» · основание',[cx,50,z],'dam',180);asset.span=1120;box(cx,0,z,1120,90,110,concrete);
+ begin('ГЭС «Разлом» · гребень',[cx,330,z],'dam',120);asset.span=1120;box(cx,315,z,1120,20,90,concrete);box(cx,335,z,1120,1.2,45,dark);
+ for(const dx of [-550,-330,-110,110,330,550]){begin('Контрфорс гидроузла',[cx+dx,180,z],'dam',90);box(cx+dx,70,z,76,245,125,concrete);box(cx+dx,315,z,85,38,32,dark);}
+ for(const [i,dx]of [-440,-220,0,220,440].entries()){
+  begin('Шлюз ГЭС · затвор '+(i+1),[cx+dx,210,z+42],'gate',36);asset.spill=[cx+dx,z+64];asset.span=140;
+  box(cx+dx,90,z+40,140,165,14,steel);for(let y=100;y<255;y+=25)box(cx+dx,y,z+49,140,4,4,dark);
+ }
+ const f=canyonFactory;
+ begin('Главная электростанция',[f.x,f.y+46,f.z],'factory',54);asset.powerStation=true;asset.span=220;
+ box(f.x,f.y,f.z,220,90,135,concrete);box(f.x,f.y+90,f.z,230,8,145,dark);
+ for(let x=-90;x<=90;x+=30)for(let y=20;y<80;y+=20)box(f.x+x,f.y+y,f.z+68,18,8,.5,steel,false);
+ for(const dx of [-250,0,250]){begin('Градирня промышленного комплекса',[f.x+dx,f.y+110,f.z-240],'tower',36);asset.steam=true;tower(f.x+dx,f.y,f.z-240,220,[78,65,41,38,46,59]);}
+ for(const [i,dx] of [-340,340].entries()){
+  begin('Турбинный цех '+(i+1),[f.x+dx,f.y+35,f.z+110],'factory',27);box(f.x+dx,f.y,f.z+110,160,70,100,dark);box(f.x+dx,f.y+70,f.z+110,170,7,110,rust);
+  begin('Дымовая труба '+(i+1),[f.x+dx,f.y+150,f.z+220],'tower',27);tower(f.x+dx,f.y,f.z+220,300,[15,13,10,8]);
+ }
+ const base=airbases[0];
+ begin(base.name,[base.x+90,base.y+12,base.z+108],null,28);asset.airbase=base.id;base.assetId=asset.id;asset.airfield=[];asset.pieces=[];
+ blockMesh(asset.airfield,base.x,base.y+.03,base.z+75,650,.13,92,concrete);
+ for(const dx of [-130,90]){box(base.x+dx,base.y,base.z+105,92,22,65,dark);box(base.x+dx,base.y+22,base.z+105,99,4,72,concrete);}
+ box(base.x+235,base.y,base.z+106,20,32,20,concrete);box(base.x+235,base.y+32,base.z+106,29,7,28,steel);
+ begin('Взлётная полоса · '+base.name,[base.x,base.y+.1,base.z],null,36);asset.runway=base.id;base.runwayId=asset.id;asset.segments=[];
+ for(let i=0;i<13;i++){const tile=[];blockMesh(tile,0,0,0,80,.17,62,dark);blockMesh(tile,0,.19,0,25,.03,2.5,paint);asset.segments.push({p:[base.x-480+i*80,base.y+.04,base.z],data:buffer(tile)});}
+ scenerySolids.push({x:base.x,y:base.y+.02,z:base.z,w:1040,h:.35,d:62,assetId:asset.id});
+ return portAssets.map(a=>{
+  const groups=[[],[],[]],axis=a.bigStructure==='bridge'?0:1;let lo=Infinity,hi=-Infinity;for(let j=axis;j<a.out.length;j+=10){lo=Math.min(lo,a.out[j]);hi=Math.max(hi,a.out[j]);}
+  if(a.bigStructure)for(let i=0;i<a.out.length;i+=30){const center=(a.out[i+axis]+a.out[i+10+axis]+a.out[i+20+axis])/3,index=clamp(Math.floor((center-lo)/Math.max(1,hi-lo)*3),0,2);groups[index].push(...a.out.slice(i,i+30));}
+  const fragments=groups.flatMap(data=>{if(!data.length)return [];const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++){min[k]=Math.min(min[k],data[j+k]);max[k]=Math.max(max[k],data[j+k]);}const center=min.map((v,k)=>(v+max[k])/2);for(let j=0;j<data.length;j+=10)for(let k=0;k<3;k++)data[j+k]-=center[k];return [{center,data:buffer(data)}];});
+  return {data:buffer(a.out),lights:buffer(a.lights),airfield:buffer(a.airfield??[]),fragments};
+ });
+}
+function buildReservoir(){
+ const out=[];for(let z=-13400;z<-4820;z+=90){const p=(s,dz)=>[canyonCenter(z+dz)+s*(canyonHalf(z+dz)+260),225,z+dz];quad(out,p(-1,0),p(-1,90),p(1,90),p(1,0),rgba(0x406d72));}return out;
+}
+function buildSpillway(){const out=[];quad(out,[-.5,0,0],[.5,0,0],[.5,1,0],[-.5,1,0],rgba(0xd0eceb));return out;}
+function renderCanyonRuin(mesh,asset,state){
+ const age=Math.max(0,clock-state.at);
+ if(age<9)for(const [i,fragment]of mesh.fragments.entries()){
+  const t=Math.max(0,age-i*.12),p=add(fragment.center,[(i-1)*t*9,-t*t*24,t*8]),floor=terrainAt(p[0],p[2]);
+  if(p[1]>floor-30)draw(fragment.data,p,jetAxes(t*.025,t*.06,(i-1)*t*.07));
+ }
+ if(age>1)for(let i=-1;i<=1;i++){const x=asset.p[0]+i*(asset.span??120)*.3,z=asset.p[2]+35,ground=terrainAt(x,z);draw(graphics.ground.rubble,[x,Math.max(waterHeightAt(x,z),ground),z],identity.map((a,j)=>scale(a,[(asset.span??120)/5,22,38][j])));}
+}
+function renderCanyonWater(){
+ draw(graphics.canyonWater,[0,0,0],identity,8);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+ for(const a of portAssets){
+  if(a.spill){const dead=portState[a.id].hp<=0,flow=dead?1:.10,[x,z]=a.spill;if(length(sub([x,120,z],camera.eye))>6500)continue;
+   draw(graphics.spillway,[x,8,z+85],[[dead?125:13,0,0],[0,217,-85],[0,0,1]],9);
+   for(let i=0;i<6;i++){const t=((clock*.32+i/6)%1),p=[x+Math.sin(i*2.7+clock*.4)*flow*35,225-t*t*217,z+t*90];renderGlare(graphics.whiteGlare,p,(dead?34:9)*(1+t),flow*(.22+.12*Math.sin(t*8))*(.45+light.day*.55));}
+   if(dead)for(let i=0;i<5;i++){const t=(clock*.11+i/5)%1;renderGlare(graphics.whiteGlare,[x+Math.sin(i*4.1)*70,25+t*90,z+100+t*70],45+t*60,(1-t)*.14);}
+  }
+  if(a.steam&&portState[a.id].hp>0&&length(sub(a.p,camera.eye))<6000)for(let i=0;i<5;i++){const t=(clock*.035+i/5)%1;renderGlare(graphics.whiteGlare,add(a.p,[t*150,105+t*320,t*60]),65+t*100,(1-t)*.13);}
+ }
+ gl.depthMask(true);gl.disable(gl.BLEND);
+}
+let canyonMapRaster=null;
+function drawCanyonMap(point,w,h){
+ if(!canyonMapRaster){canyonMapRaster=[];for(let j=0;j<88;j++)for(let i=0;i<88;i++){const x=mix(world.west,world.east,i/88),z=mix(world.north,world.south,j/88),height=terrainAt(x,z),water=waterHeightAt(x,z);canyonMapRaster.push({x,z,color:height<=water?(water?'#3b727b':'#234b5b'):height<200?'#877d57':height<650?'#aa805d':height<1100?'#8f6c52':'#b09a77'});}}
+ const dx=(world.east-world.west)/88,dz=(world.south-world.north)/88;
+ for(const cell of canyonMapRaster){const [x,y]=point([cell.x,0,cell.z]),[x2,y2]=point([cell.x+dx,0,cell.z+dz]);if(x2<0||x>w||y2<0||y>h)continue;map.fillStyle=cell.color;map.fillRect(x,y,x2-x+1,y2-y+1);}
+ for(const a of portAssets)if(a.bigStructure==='bridge'||a.bigStructure==='gate'){const [x,y]=point(a.p);map.fillStyle=portState[a.id]?.hp>0?'#d8d8c3':'#765541';map.fillRect(x-9,y-2,18,4);}
+}
 function buildLandmarks(){
   scenerySolids.length=0;
   portAssets.length=0;
+  if(activeMap==='canyon')return buildCanyonLandmarks();
   const stone=rgba(0xddd2b8),red=rgba(0x9a4941),iron=rgba(0x47565a),wood=rgba(0x9e7961);
   let asset;
   function start(name,p){
@@ -1090,7 +1226,7 @@ function boatState(route,t){
   const a=route.phase+route.rate*t;
   const x=route.x+Math.cos(a)*route.rx,z=route.z+Math.sin(a)*route.rz;
   const dx=-Math.sin(a)*route.rx,dz=Math.cos(a)*route.rz;
-  return {p:[x,.06+Math.sin(t*2.1+a)*.26,z],yaw:Math.atan2(dx,-dz)};
+  return {p:[x,(route.waterLevel??0)+.06+Math.sin(t*2.1+a)*.26,z],yaw:Math.atan2(dx,-dz)};
 }
 function updateWaterTraffic(){
   waterTraffic=boatRoutes.map((route,id)=>{
@@ -1150,13 +1286,13 @@ const lens=[1,.57];
 const stage=$('stage');
 let graphics, pos=spawn.slice(), yaw=0, pitch=0, roll=0, speed=cruiseSpeed, throttle=.5, airDistance=0;
 let wideMap=false,lastCoastEye=null;
-const defaultBattleSettings={formation:'pair',spacing:130,role:'mixed',air:'standard',sam:'standard',operation:'classic'};
+const defaultBattleSettings={formation:'pair',spacing:130,role:'mixed',air:activeMap==='canyon'?'balanced':'standard',sam:'standard',operation:activeMap==='canyon'?'canyon':'random'};
 let battleSettings={...defaultBattleSettings},draftBattleSettings={...defaultBattleSettings};
 const allowedSquadSizes=[1,2,3,4,5,6,8,10,12,16,20,24,32,40,48,64,80,96,128];
-let squadSize=3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=3,deploymentWasPaused=false,deploymentWasWide=false;
+let squadSize=activeMap==='canyon'?8:3,deploymentOpen=false,deploymentDraft=[],draftSquadSize=squadSize,deploymentWasPaused=false,deploymentWasWide=false;
 let selectedDefense='sam';
 let deploymentTool='place',deploymentSelection=-1,deploymentHover=null,deploymentPointer=null,deploymentHistory=[];
-let draftMode='observe',draftQuality=0,draftTime=2;
+let draftMode='observe',draftQuality=0,draftTime=activeMap==='canyon'?1:2;
 let deploymentZoom=1,deploymentCenter=[(world.west+world.east)*.5,(world.north+world.south)*.5];
 let waterTraffic=[];
 const makeFleet=()=>boatRoutes.map(()=>({hull:8,sinking:null}));
@@ -1167,7 +1303,7 @@ let missileCamera=null,observedTarget=null;
 const freeCamera={p:null,yaw:0,pitch:0,speed:240,pointer:null};
 let clock=0, toastUntil=0, trailSample=0, rollDirection=0, pitchDirection=0;
 let camera, trails=[[],[]], audio;
-let phase=timePresets[2].phase, light=lightAt(phase), timeShift, periodShown=-1;
+let phase=timePresets[activeMap==='canyon'?1:2].phase, light=lightAt(phase), timeShift, periodShown=-1;
 let mouseEnabled=true, mouseAim=null;
 let mouseFiring=false;
 let arena=createArena();
@@ -1183,7 +1319,7 @@ let qualityIndex=0,quality=qualityOptions[0];
 const combatMode=()=>mode!=='free';
 const makeGroundState=()=>groundUnits.map(unit=>({hp:unit.battery?(unit.defense==='gun'?12:18):unit.facility==='depot'?12:unit.facility==='radar'?9:5,at:null,armedAt:0}));
 let groundState=makeGroundState();
-const makePortState=()=>portAssets.map(asset=>({hp:asset.runway!=null?36:asset.airbase!=null?28:7,at:null}));
+const makePortState=()=>portAssets.map(asset=>({hp:asset.hp??(asset.runway!=null?36:asset.airbase!=null?28:7),at:null}));
 let portState=[];
 const blastRadius=76;
 
@@ -1197,7 +1333,7 @@ function createArena(){
 }
 
 
-function operationBrief(kind){return ({classic:'Уничтожить все силы и инфраструктуру противника. Радары и склады также доступны для атаки.',random:'Одна из трёх операций с конкретными задачами. Победа за выполнение трёх этапов, без зачистки каждого дома.',breakthrough:'Вывести из строя радар, подавить батареи и сорвать работу авиабазы. Потеря радара замедляет связанную ПВО.',naval:'Отключить береговой радар, уничтожить отмеченные корабли и топливный склад.',supply:'Перехватить колонну, уничтожить склады и полосу. Живой транспорт ускоряет перезарядку ближайших батарей.'})[kind]??'';}
+function operationBrief(kind){return ({canyon:'Крупные цели новой карты: обрушить виадук, остановить промышленный комплекс и открыть шлюз ГЭС.',classic:'Уничтожить все силы и инфраструктуру противника. Радары и склады также доступны для атаки.',random:'Одна из операций с конкретными задачами. Победа за выполнение трёх этапов, без зачистки каждого дома.',breakthrough:'Вывести из строя радар, подавить батареи и сорвать работу авиабазы. Потеря радара замедляет связанную ПВО.',naval:'Отключить береговой радар, уничтожить отмеченные корабли и топливный склад.',supply:'Перехватить колонну, уничтожить склады и полосу. Живой транспорт ускоряет перезарядку ближайших батарей.'})[kind]??'';}
 function operationTarget(ref){
  if(ref.kind==='unit'){const unit=groundUnits[ref.id];return unit&&groundState[ref.id]?.hp>0?{unit,p:add(unit.p,[0,unit.height*.6,0]),velocity:[0,0,0]}:null;}
  if(ref.kind==='asset'){const asset=portAssets[ref.id];return asset&&portState[ref.id]?.hp>0?{asset,p:asset.p,velocity:[0,0,0]}:null;}
@@ -1206,7 +1342,7 @@ function operationTarget(ref){
 }
 function initializeOperation(){
  if(arena.operation||!combatMode()||battleSettings.operation==='classic')return;
- let kind=battleSettings.operation;if(kind==='random')kind=['breakthrough','naval','supply'][Math.floor(Math.random()*3)];
+ let kind=battleSettings.operation;if(kind==='random')kind=(activeMap==='canyon'?['canyon','breakthrough','naval','supply']:['breakthrough','naval','supply'])[Math.floor(Math.random()*3)];
  const shuffled=items=>{const out=items.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;};
  const units=(filter,n)=>shuffled(groundUnits.filter(filter)).slice(0,n).map(u=>({kind:'unit',id:u.id}));
  const radars=units(u=>u.facility==='radar',1),depots=units(u=>u.facility==='depot',kind==='supply'?2:1),batteries=units(u=>u.battery,Math.min(3,Math.max(1,Math.ceil(squadSize/12))));
@@ -1215,8 +1351,10 @@ function initializeOperation(){
  const convoy=arena.traffic.filter(v=>v.town===convoyTown).slice(0,3).map(v=>({kind:'vehicle',id:v.id}));
  const ships=shuffled(boatRoutes.map((_,id)=>({kind:'boat',id}))).slice(0,4);
  const make=(title,targets,hint)=>({title,targets,hint,done:false});
- const stages=kind==='naval'?[make('Ослепить береговой радар',radars,'Без радара ближайшие ракетные батареи перезаряжаются медленнее.'),make('Нанести удар по эскадре',ships,'Четыре корабля отмечены золотыми ромбами на карте.'),make('Поджечь топливный склад',depots,'Топливные резервуары взрываются цепочкой.')]:kind==='supply'?[make('Перехватить колонну снабжения',convoy,'Грузовики отмечены на карте и двигаются по дороге. Они снабжают местную ПВО.'),make('Уничтожить топливные склады',depots,'Две позиции на разных участках архипелага.'),make('Вывести из строя полосу',runway,'Уничтожение полосы прекращает новые взлёты.')]:[make('Вывести из строя радар',radars,'Радар поддерживает батареи в радиусе 4,5 км.'),make('Подавить отмеченные батареи',batteries.length?batteries:depots,'Атакуй короткими заходами и сразу уходи из зоны огня.'),make('Закрыть авиабазу',runway,'Разрушь полосу — уничтожать каждый дом не требуется.')];
- arena.operation={kind,title:({breakthrough:'Операция «Разрыв»',naval:'Операция «Прилив»',supply:'Операция «Караван»'})[kind],stages,index:0,at:clock,completedAt:null};
+ const structures=portAssets.filter(a=>a.bigStructure==='bridge'),plant=portAssets.find(a=>a.powerStation),gates=portAssets.filter(a=>a.bigStructure==='gate'),gate=gates[Math.floor(gates.length/2)];
+ const canyonStages=structures.length&&plant&&gate?[make('Разрушить пролёт южного виадука',[{kind:'asset',id:structures[1]?.id??structures[0].id}],'Пролёт длиной 900 м обрушится в каньон. Под мостом можно пролетать.'),make('Остановить промышленный комплекс',[{kind:'asset',id:plant.id}],'Главная электростанция находится на восточном плато.'),make('Пробить шлюз гидроузла',[{kind:'asset',id:gate.id}],'Уничтожение затвора откроет мощный водосброс.')]:null;
+ const stages=kind==='canyon'&&canyonStages?canyonStages:kind==='naval'?[make('Ослепить береговой радар',radars,'Без радара ближайшие ракетные батареи перезаряжаются медленнее.'),make('Нанести удар по эскадре',ships,'Четыре корабля отмечены золотыми ромбами на карте.'),make('Поджечь топливный склад',depots,'Топливные резервуары взрываются цепочкой.')]:kind==='supply'?[make('Перехватить колонну снабжения',convoy,'Грузовики отмечены на карте и двигаются по дороге. Они снабжают местную ПВО.'),make('Уничтожить топливные склады',depots,'Две позиции на разных участках архипелага.'),make('Вывести из строя полосу',runway,'Уничтожение полосы прекращает новые взлёты.')]:[make('Вывести из строя радар',radars,'Радар поддерживает батареи в радиусе 4,5 км.'),make('Подавить отмеченные батареи',batteries.length?batteries:depots,'Атакуй короткими заходами и сразу уходи из зоны огня.'),make('Закрыть авиабазу',runway,'Разрушь полосу — уничтожать каждый дом не требуется.')];
+ arena.operation={kind,title:({breakthrough:'Операция «Разрыв»',naval:'Операция «Прилив»',supply:'Операция «Караван»',canyon:'Операция «Разлом»'})[kind],stages,index:0,at:clock,completedAt:null};
  const stockpiles=groundUnits.filter(u=>u.facility==='depot');
  for(const v of arena.traffic)if(v.kind==='fuel'||v.kind==='truck'||convoy.some(ref=>ref.id===v.id)){v.convoy=true;v.nextDeliveryAt=clock+45;v.supplyDepotId=stockpiles.reduce((a,b)=>!a||length(sub(b.p,v.p))<length(sub(a.p,v.p))?b:a,null)?.id;}
  convoy.forEach((ref,i)=>{const v=arena.traffic[ref.id];if(v.kind==='car')v.kind='truck';v.phase=1+i*.36;v.p=trafficPoint(v,v.phase);v.previous=v.p.slice();v.velocity=[0,0,0];});
@@ -1235,12 +1373,16 @@ function operationDefenseDelay(unit){
  return (blind?1.35:1)*(clock<(groundState[unit.id].suppliedUntil??0)?.9:1);
 }
 function syncOperationHud(){
- const op=arena.operation,card=$('operation-card');card.hidden=!op||!started||!combatMode();if(card.hidden)return;
+ const op=arena.operation,card=$('operation-card');card.hidden=!op||!started||!combatMode();$('mission-banner').hidden=card.hidden;if(card.hidden)return;
  markerText($('operation-title'),op.title);markerText($('operation-kicker'),arena.finished?'Операция выполнена':'Этап '+(op.index+1)+' / 3');
  op.stages.forEach((s,i)=>{const li=$('operation-step-'+i),left=s.targets.filter(operationTarget).length;li.classList.toggle('done',s.done);li.classList.toggle('active',i===op.index);markerText(li,(s.done?'✓ ':i===op.index?'→ ':'')+s.title+' · '+(s.targets.length-left)+'/'+s.targets.length);});
  const targets=operationTargets(),near=targets.reduce((a,b)=>!a||length(sub(b.p,pos))<length(sub(a.p,pos))?b:a,null),stage=op.stages[op.index];
  markerText($('operation-detail'),arena.finished?'Задачи выполнены за '+Math.floor((op.completedAt-op.at)/60)+' мин '+Math.floor((op.completedAt-op.at)%60)+' с. '+(mode==='observe'?'Новая операция через 20 секунд.':'R — повторить вылет.'):(near?'Ближайшая цель · '+(length(sub(near.p,pos))/1000).toFixed(1)+' км. ':'')+(stage?.hint??''));
  $('operation-focus').disabled=arena.finished||!targets.length;
+ markerText($('mission-label'),op.title+' · '+(arena.finished?'Выполнена':'этап '+(op.index+1)+'/3'));
+ markerText($('mission-current'),arena.finished?'Все задачи выполнены':stage?.title??'Переход к следующему этапу');
+ const done=stage?stage.targets.length-targets.length:0;
+ markerText($('mission-route'),arena.finished?'Три этапа завершены.':done+'/'+(stage?.targets.length??0)+' · '+(near?targetName(near)+' · '+formatTargetRange(length(sub(near.p,pos))):'Цели уничтожены'));
 }
 function focusOperation(){
  const target=operationTargets().reduce((a,b)=>!a||length(sub(b.p,pos))<length(sub(a.p,pos))?b:a,null);if(!target)return;
@@ -1289,10 +1431,10 @@ function updateWorldTraffic(dt){
   if(length(v.velocity)>.1){v.yaw=Math.atan2(v.velocity[0],-v.velocity[2]);v.pitch=clamp(Math.atan2(v.velocity[1],Math.hypot(v.velocity[0],v.velocity[2])),-.25,.25);}
  }
 }
-function terrainAt(x,z){let height=0;for(const island of islands){if(Math.abs(x-island[0])>island[2]*1.12||Math.abs(z-island[1])>island[3]*1.12)continue;height=Math.max(height,islandHeight(x,z,island));}return height;}
+function terrainAt(x,z){if(activeMap==='canyon')return Math.max(0,canyonHeight(x,z));let height=0;for(const island of islands){if(Math.abs(x-island[0])>island[2]*1.12||Math.abs(z-island[1])>island[3]*1.12)continue;height=Math.max(height,islandHeight(x,z,island));}return height;}
 function batterySite(x,z){
  if(!Number.isFinite(x)||!Number.isFinite(z)||x<world.west||x>world.east||z<world.north||z>world.south)return null;
- const ground=terrainAt(x,z);if(ground<=0)return null;
+ const ground=terrainAt(x,z);if(ground<=waterHeightAt(x,z))return null;
  let height=Math.max(ground,...[-9,9].flatMap(dx=>[-9,9].map(dz=>terrainAt(x+dx,z+dz))));
  // Platforms adapt to slopes and can sit above buildings rather than intersect them.
  for(const unit of defaultGroundUnits){
@@ -1331,6 +1473,8 @@ function updateDeploymentStatus(message=''){
  const nearby=draftSquadSize>1&&draftBattleSettings.formation!=='independent'?1:0;
  $('battle-summary').textContent=draftSquadSize===1?'Один самолёт под твоим управлением или на автопилоте.':
   nearby?'Один ведомый прикрывает игрока. '+(draftBattleSettings.formation==='pairs'?'Остальные распределяются по парам.':'Остальные действуют самостоятельно.')+' При угрозе ведомый уклоняется и возвращается в строй.':'Все союзники выбирают цели самостоятельно.';
+ $('battle-map').value=activeMap;$('map-description').textContent=activeMap==='canyon'?'22 × 22 км · скальные стены до 1,6 км · два виадука по 2,7 км · ГЭС и водохранилище.':'Морской архипелаг с портами, островами и флотом.';
+ $('operation-canyon-option').hidden=activeMap!=='canyon';$('operation-canyon-option').disabled=activeMap!=='canyon';
  $('operation-brief').textContent=operationBrief(draftBattleSettings.operation);
  $('battle-summary').textContent+=' Число включает игрока. Погибшие не возвращаются до нового вылета. Пушка: 2,4 км · ракеты: 2,6 км · ракетная ПВО: 3 км · пушечная: 2,85 км.';
 }
@@ -1346,7 +1490,7 @@ function openDeployment(){
  deploymentDraft=groundUnits.filter(unit=>unit.battery).map(unit=>[unit.p[0],unit.p[2],unit.defense??'sam']);
  draftMode=mode;draftQuality=qualityIndex;draftTime=timePeriod(phase);
  draftSquadSize=squadSize;draftBattleSettings={...battleSettings};wideMap=true;syncInstruments();
- $('map-toggle').textContent='Архипелаг';$('map-toggle').setAttribute('aria-pressed',true);
+ $('map-toggle').textContent=worldMapLabel;$('map-toggle').setAttribute('aria-pressed',true);
  stage.classList.toggle('map-wide',true);stage.classList.toggle('deploying',true);
  $('pause').hidden=true;$('deployment-tools').hidden=false;
  updateDeploymentStatus();drawMap();
@@ -1355,10 +1499,10 @@ function closeDeployment(apply){
  if(!deploymentOpen)return;
  if(apply){
   squadSize=draftSquadSize;battleSettings=normalizeBattleSettings(draftBattleSettings);applyBattleSettings();applyBatteryPositions(deploymentDraft);
-  try{window.localStorage?.setItem('lyra-scenario',JSON.stringify({positions:deploymentDraft,squadSize,battleSettings}));}catch{}
+  try{window.localStorage?.setItem(scenarioStorageKey,JSON.stringify({version:2,positions:deploymentDraft,squadSize,battleSettings}));}catch{}
  }
  deploymentOpen=false;wideMap=deploymentWasWide;deploymentPointer=null;deploymentHover=null;
- $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';$('map-toggle').setAttribute('aria-pressed',wideMap);
+ $('map-toggle').textContent=wideMap?worldMapLabel:'Радар';$('map-toggle').setAttribute('aria-pressed',wideMap);
  stage.classList.toggle('deploying',false);stage.classList.toggle('map-wide',wideMap);
  $('deployment-tools').hidden=true;syncInstruments();
  if(apply){
@@ -1556,21 +1700,26 @@ function normalizeBattleSettings(value){
  const v=value&&typeof value==='object'?value:{},out={formation:['pair','pairs','independent'].includes(v.formation)?v.formation:'pair',
  spacing:[70,130,220].includes(Number(v.spacing))?Number(v.spacing):130,role:['mixed','air','ground'].includes(v.role)?v.role:'mixed',
  air:['balanced','low','standard','high','massive','overwhelming'].includes(v.air)?v.air:'standard',sam:['low','standard','high'].includes(v.sam)?v.sam:'standard'};
- out.operation=['classic','random','breakthrough','naval','supply'].includes(v.operation)?v.operation:'classic';const p=v.airPlan;if(out.air==='balanced'&&p&&Number.isInteger(p.size)&&p.size>=1&&p.size<=128&&Number.isInteger(p.total)&&p.total>=1&&p.total<=256&&['mixed','air','ground'].includes(p.role)&&['low','standard','high'].includes(p.sam))out.airPlan={size:p.size,total:p.total,role:p.role,sam:p.sam};return out;
+ out.operation=['classic','random','breakthrough','naval','supply','canyon'].includes(v.operation)?v.operation:(activeMap==='canyon'?'canyon':'random');if(out.operation==='canyon'&&activeMap!=='canyon')out.operation='random';const p=v.airPlan;if(out.air==='balanced'&&p&&Number.isInteger(p.size)&&p.size>=1&&p.size<=128&&Number.isInteger(p.total)&&p.total>=1&&p.total<=256&&['mixed','air','ground'].includes(p.role)&&['low','standard','high'].includes(p.sam))out.airPlan={size:p.size,total:p.total,role:p.role,sam:p.sam};return out;
 }
 function applyBattleSettings(){waveSizes.splice(0,waveSizes.length,...battleWavesFor(battleSettings,squadSize));}
 function samTempo(){return samTempoFor(battleSettings,squadSize);}
 function friendlyMissileCap(){return battleSettings.air==='balanced'?clamp(Math.ceil(squadSize*.6),3,80):Math.min(24,Math.max(9,Math.ceil(squadSize*.6)));}
+function restoredBattleSettings(saved){
+ const settings=normalizeBattleSettings(saved?.battleSettings);
+ if(saved?.version!==2&&settings.operation==='classic')settings.operation=activeMap==='canyon'?'canyon':'random';
+ return settings;
+}
 function restoreScenario(){
  try{
-  const saved=JSON.parse(window.localStorage?.getItem('lyra-scenario')??'null');
+  const saved=JSON.parse(window.localStorage?.getItem(scenarioStorageKey)??'null');
   if(saved&&allowedSquadSizes.includes(saved.squadSize)&&Array.isArray(saved.positions)&&saved.positions.every(p=>Array.isArray(p)&&(p.length===2||p.length===3)&&p.slice(0,2).every(Number.isFinite)&&(p.length===2||['sam','gun'].includes(p[2])))){
-   squadSize=saved.squadSize;battleSettings=normalizeBattleSettings(saved.battleSettings);applyBattleSettings();applyBatteryPositions(saved.positions);
+   squadSize=saved.squadSize;battleSettings=restoredBattleSettings(saved);applyBattleSettings();applyBatteryPositions(saved.positions);
   }
  }catch{}
 }
 
-function townPowered(town){const plant=groundUnits.find(u=>u.powerStation&&u.town===town);return !plant||groundState[plant.id].hp>0;}
+function townPowered(town){if(activeMap==='canyon'&&portAssets.some(a=>a.powerStation&&portState[a.id]?.hp<=0))return false;const plant=groundUnits.find(u=>u.powerStation&&u.town===town);return !plant||groundState[plant.id].hp>0;}
 function buildCar(kind,color){
  const out=[],paint=rgba(color);blockMesh(out,0,.35,0,2.4,1.1,kind==='car'?4.5:6,paint);blockMesh(out,0,1.4,kind==='car'?-.1:-1.4,1.9,.95,2.2,rgba(0x66838a));
  if(kind==='truck')blockMesh(out,0,1.4,1.1,2.5,2.2,3.6,rgba(0xb6b7a9));
@@ -1614,7 +1763,7 @@ function initializeGraphics(){
       return {island,levels:geometry.map(buffer),coast:buffer(buildCoastline(island,geometry[1])),trees:buffer(trees),forest:buildForestChunks(island)};
     }),
     ports,cars:[buffer(buildCar('fuel',0xc7873e)),buffer(buildCar('truck',0x587d85)),buffer(buildCar('car',0xa34e43)),buffer(buildCar('car',0x769385))],convoyTruck:buffer(buildCar('truck',0x79794f)),townLighting:buildTownLighting(),ground:makeGroundMeshes(),facilities:buildFacilities(),powerPlant:buffer(buildPowerDetails()),
-    runwayDamage:buffer(buildRunwayDamage()),windRotor:buffer(buildWindRotor()),roads:buffer(buildTownRoads()),
+    runwayDamage:buffer(buildRunwayDamage()),windRotor:buffer(buildWindRotor()),roads:buffer(buildTownRoads()),canyonWater:activeMap==='canyon'?buffer(buildReservoir()):null,spillway:buffer(buildSpillway()),
     boat:buffer(buildBoat()),shipGun:buffer(buildShipGun()),birds:buildBirds(),
     jetProxy:buffer(buildAircraftProxy()),jet:buffer(jet),jetLights:buffer(lights),wreck:buildWreck(jet,lights),
     droneProxy:buffer(buildEnemyProxy()),drone:buffer(droneBody),droneLights:buffer(droneLights),droneWreck:buildWreck(droneBody,droneLights),
@@ -1782,9 +1931,10 @@ function viewObserver(axes,dt){
     const pair=shot.jet?formationFrame():shot.target?.fighter?formationFrame(shot.target.fighter):null;
     const subject=pair?.p??(shot.jet?pos:shot.rocket?.p??target??shot.p);
     const age=clock-(shot.at??clock);
-    const radius=shot.radius??(pair?Math.max(135,pair.span*1.7):shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.fighter?100:shot.target?.drone?110:shot.target?.asset?230:180);
-    const a=(shot.jet?yaw:shot.style*1.7)+age*.045;
-    const height=shot.style===3?radius*.95:radius*.30;
+    const large=shot.target?.asset?.bigStructure||activeMap==='canyon'&&shot.blast&&shot.radius>=450;
+    const radius=shot.radius??(large?Math.max(650,(shot.target?.asset?.span??300)*1.3):pair?Math.max(135,pair.span*1.7):shot.rocket?42:shot.jet?(shot.style===4?165:85):shot.target?.fighter?100:shot.target?.drone?110:shot.target?.asset?230:180);
+    const a=large?Math.PI/2+Math.sin(age*.07)*.18:(shot.jet?yaw:shot.style*1.7)+age*.045;
+    const height=large?radius*.55:shot.style===3?radius*.95:radius*.30;
     eye=add(subject,[Math.cos(a)*radius,height,Math.sin(a)*radius]);
     const velocity=shot.jet?scale(axes[2],-speed):shot.rocket?.v??shot.target?.fighter?.v??shot.target?.drone?.v??[0,0,0];
     look=add(subject,scale(velocity,.08));
@@ -1792,6 +1942,7 @@ function viewObserver(axes,dt){
   const follow=observerCamera===0||cut||!camera?eye:blend(camera.eye,eye,1-Math.exp(-Math.max(dt,.001)*3.5));
   follow[1]=Math.max(follow[1],surfaceHeight(follow)+15);
   const aim=observerCamera===0||cut||!camera?look:blend(camera.look??look,look,1-Math.exp(-dt*8));
+  if(activeMap==='canyon'&&observerCamera===1)for(let i=1;i<=6;i++){const t=i/6,p=blend(aim,follow,t),floor=surfaceHeight(p)+12;if(p[1]<floor)follow[1]=Math.max(follow[1],(floor-aim[1]*(1-t))/t);}
   const direction=norm(sub(aim,follow)),horizontal=norm(cross(direction,[0,1,0]));
   camera={eye:follow,look:aim,forward:direction,up:cross(horizontal,direction),right:horizontal,offsetFromJet:sub(follow,pos)};
 }
@@ -2318,11 +2469,12 @@ function render(axes){
   setCameraUniforms(sky.u);
   updateCoastUniforms(camera.eye);
   gl.uniform4fv(sky.u.uIslands,islandUniforms);
-  gl.uniform1f(sky.u.uTime,clock);
+  gl.uniform1f(sky.u.uTime,clock);gl.uniform1f(sky.u.uCanyon,activeMap==='canyon'?1:0);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(mesh.handle);setCameraUniforms(mesh.u);
   gl.uniform1f(mesh.u.uSceneTime,clock);
+  gl.uniform1f(mesh.u.uCanyon,activeMap==='canyon'?1:0);
   const flashes=arena.surfaceHits.filter(hit=>clock-hit.at<.65&&hit.heavy)
     .sort((a,b)=>length(sub(a.p,camera.eye))-length(sub(b.p,camera.eye)));
   for(const [i,name] of ['uBlastA','uBlastB'].entries()){
@@ -2355,12 +2507,14 @@ function render(axes){
       draw(mesh.data,[0,0,0],identity);
       if(asset.wind){const a=clock*.65+asset.id,axes=[[Math.cos(a),Math.sin(a),0],[-Math.sin(a),Math.cos(a),0],[0,0,1]];draw(graphics.windRotor,asset.rotor,axes);}
       if(mesh.lights.count)draw(mesh.lights,[0,0,0],identity,1);
+    }else if(asset.bigStructure){renderCanyonRuin(mesh,asset,state);
     }else if(asset.airbase!=null){renderAirfieldRuin(mesh,asset,state);
     }else{
       const p=[asset.p[0],Math.max(.4,islands.reduce((h,island)=>Math.max(h,islandHeight(asset.p[0],asset.p[2],island)),0)),asset.p[2]];
       draw(graphics.ground.rubble,p,identity.map((axis,j)=>scale(axis,[23,9,19][j])));
     }
   });
+  if(activeMap==='canyon')renderCanyonWater();
   draw(graphics.roads,[0,0,0],identity);
   renderGroundUnits();
   renderWaterTraffic();
@@ -2505,15 +2659,16 @@ function toggleMouse(){
   setToast(mouseEnabled?'Управление мышью включено':'Управление мышью выключено');
 }
 function clearance(point,margin){
-  return Math.max(24,terrainAt(point[0],point[2])+margin);
+  return Math.max(24,terrainAt(point[0],point[2])+margin,waterHeightAt(point[0],point[2])+margin);
 }
 function surfaceHeight(point,details){
   const [x,,z]=point;
-  let height=terrainAt(x,z);
-  let kind=height>0?'ground':'water';
+  let height=Math.max(terrainAt(x,z),waterHeightAt(x,z));
+  let kind=height>waterHeightAt(x,z)?'ground':'water';
   let boatId=null,unitId=null,assetId=null,vehicleId=null;
   for(const object of scenerySolids){
     if(portState[object.assetId]?.hp<=0)continue;
+    if(object.overhang&&point[1]<object.y-.1)continue;
     const top=object.y+object.h;
     if(top>height&&Math.abs(x-object.x)<=object.w*.5&&Math.abs(z-object.z)<=object.d*.5){
       height=top;
@@ -2532,7 +2687,7 @@ function surfaceHeight(point,details){
    const dx=x-v.p[0],dz=z-v.p[2],c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
    if(Math.abs(dx*c+dz*sn)<1.5&&Math.abs(dz*c-dx*sn)<3.2&&v.p[1]+2.8>height){height=v.p[1]+2.8;kind='object';vehicleId=v.id;unitId=null;assetId=null;}
   }
-  if(height<12)for(const boat of waterTraffic){
+  if(height<waterHeightAt(x,z)+12)for(const boat of waterTraffic){
     if(boat.sunk||fleet[boat.id].sinking)continue;
     const dx=x-boat.p[0],dz=z-boat.p[2];
     if(Math.abs(dx)>24||Math.abs(dz)>24)continue;
@@ -2567,6 +2722,12 @@ function addSurfaceHit(hit,heavy){
   arena.surfaceHits.push({p,kind,heavy,at:clock});
   if(arena.surfaceHits.length>46)arena.surfaceHits.shift();
   if(heavy&&length(sub(p,pos))<1000)playCombatSound(true);
+}
+function canyonDestruction(asset){
+ if(!asset.bigStructure)return;
+ const count=asset.bigStructure==='bridge'?6:3;
+ for(let i=0;i<count&&arena.deferredExplosions.length<24;i++)arena.deferredExplosions.push({p:add(asset.p,[(i-(count-1)/2)*(asset.span??120)/count,4,0]),at:clock+.16+i*.18});
+ arena.directorImpact={p:asset.p.slice(),at:clock,priority:6,radius:asset.bigStructure==='bridge'?900:450,hold:8};
 }
 function destroyAirfield(asset){
  if(asset.airbase==null&&asset.runway==null)return;
@@ -2629,7 +2790,7 @@ function projectileImpact(hit,heavy){
   for(const asset of struckAssets){
     const base=asset.runway!=null?airbases[asset.runway]:null;
     const runwayBlast=base&&heavy&&Math.abs(p[0]-base.x)<560&&Math.abs(p[2]-base.z)<70&&Math.abs(p[1]-base.y)<48;
-    if(asset.id===hit.assetId||inBlast(asset.p)||runwayBlast){const alive=portState[asset.id].hp>0;damageStructure(portState[asset.id],asset.p,asset.name);if(alive&&portState[asset.id].hp<=0)destroyAirfield(asset);}
+    if(asset.id===hit.assetId||inBlast(asset.p)||runwayBlast){const alive=portState[asset.id].hp>0;damageStructure(portState[asset.id],asset.p,asset.name);if(alive&&portState[asset.id].hp<=0){destroyAirfield(asset);canyonDestruction(asset);}}
   }
   for(const boat of waterTraffic){
     const state=fleet[boat.id];
@@ -2663,7 +2824,7 @@ function surfaceCollision(previous,next,axes){
     const center=blend(previous,next,i/steps);
     for(const probe of probes){
       const p=add(center,probe),height=surfaceHeight(p);
-      if(p[1]<=height)return {center,point:[p[0],height,p[2]],kind:height>0?'ground':'water'};
+      if(p[1]<=height)return {center,point:[p[0],height,p[2]],kind:height<=waterHeightAt(p[0],p[2])+.1?'water':'ground'};
     }
   }
   return null;
@@ -4071,6 +4232,7 @@ function drawMap(){
       map.fillStyle='#367776';map.fill();
     }
   }
+  if(activeMap==='canyon')drawCanyonMap(point,w,h);
   map.font=wideMap?'14px system-ui':'15px system-ui';
   const labels=[];
   for(const mark of [...landmarks,...settlements]){
@@ -4191,7 +4353,7 @@ function toggleMap(){
   wideMap=!wideMap;
   syncInstruments();
   stage.classList.toggle('map-wide',wideMap);
-  $('map-toggle').textContent=wideMap?'Архипелаг':'Радар';
+  $('map-toggle').textContent=wideMap?worldMapLabel:'Радар';
   $('map-toggle').setAttribute('aria-pressed',wideMap);
   drawMap();
 }
@@ -4249,7 +4411,19 @@ function liveDisplayTarget(){
 function formatTargetRange(range){
   return range>=1000?(range/1000).toFixed(1).replace('.',',')+' км':Math.round(range/10)*10+' м';
 }
+function markOperationGoal(){
+ const marker=$('mission-waypoint');marker.hidden=true;
+ if(!started||paused||deploymentOpen||impact||arena.finished||!camera||mode==='observe'&&cleanView)return;
+ const target=operationTargets().reduce((a,b)=>!a||length(sub(b.p,pos))<length(sub(a.p,pos))?b:a,null);if(!target)return;
+ const delta=sub(target.p,camera.eye),depth=dot(delta,camera.forward),right=dot(delta,camera.right),up=dot(delta,camera.up),x=right/(Math.max(5,depth)*lens[0]),y=up/(Math.max(5,depth)*lens[1]);
+ let px=50+x*50,py=50-y*50,arrow='';
+ if(depth<=5){px=right<0?12:88;py=60;arrow=right<0?'← ':'→ ';}
+ else if(Math.abs(x)>.75||Math.abs(y)>.68)arrow=Math.abs(x)>.75?(x<0?'← ':'→ '):(y>0?'↑ ':'↓ ');
+ placeMarker(marker,clamp(px,12,88),clamp(py,23,78));
+ markerText(marker,arrow+'ЗАДАЧА · '+targetName(target)+' · '+formatTargetRange(length(sub(target.p,pos))));
+}
 function updateMarkers(){
+ markerViewport=[canvas.clientWidth,canvas.clientHeight];markOperationGoal();
   if(deploymentOpen||mode==='observe'&&cleanView&&!wideMap){
     $('marker').hidden=true;$('lead-marker').hidden=true;$('missile-marker').hidden=true;
     return;
@@ -4452,6 +4626,7 @@ function start(prepared=false){
   started=true;initializeOperation();syncBattleUi();
   if(combatMode())launchWave();
   spawnSquadron();
+  if(arena.operation)setToast(arena.operation.title+' · '+arena.operation.stages[0].title);
   camera=null;view(jetAxes(yaw,pitch,roll),0,true);
   $('intro').hidden=true;$('touch').hidden=mode==='observe';$('pause-button').disabled=false;
   stage.focus({preventScroll:true});
@@ -4664,6 +4839,11 @@ $('start').addEventListener('click',start);
 $('time').addEventListener('click',()=>{if(!started)advanceTime();});
 $('mouse').addEventListener('click',toggleMouse);
 $('sound').addEventListener('click',toggleSound);
+$('battle-map').addEventListener('change',()=>{
+ if(started||!deploymentOpen)return;const next=$('battle-map').value;if(!['canyon','archipelago'].includes(next)||next===activeMap)return;
+ try{window.localStorage?.setItem(scenarioStorageKey,JSON.stringify({version:2,positions:deploymentDraft,squadSize:draftSquadSize,battleSettings:draftBattleSettings}));}catch{}
+ const url=new URL(window.location.href);url.searchParams.set('map',next);window.location.href=url.href;
+});
 $('map-toggle').addEventListener('click',toggleMap);
 $('operation-focus').addEventListener('click',focusOperation);
 mapCanvas.addEventListener('click',event=>{
