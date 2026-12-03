@@ -111,10 +111,10 @@
           </div>
           <p>Перетаскивай установки мышью. Колесо приближает карту под курсором, правая кнопка перемещает её.</p>
           <div class="deployment-buttons"><button class="mode" id="deployment-minus" type="button" aria-label="Отдалить карту">−</button><button class="mode" id="deployment-plus" type="button" aria-label="Приблизить карту">＋</button><button class="mode" id="deployment-overview" type="button">Вся карта</button></div>
-          <label class="deployment-squad" for="deployment-count">Количество ПВО<select class="mode" id="deployment-count"><option value="0">0 установок</option><option value="2">2 установок</option><option value="4">4 установок</option><option value="6">6 установок</option><option value="8">8 установок</option><option value="10">10 установок</option><option value="12">12 установок</option><option value="14">14 установок</option><option value="16" selected>16 установок</option><option value="17">17 установок</option><option value="18">18 установок</option><option value="20">20 установок</option><option value="24">24 установок</option><option value="28">28 установок</option><option value="32">32 установок</option><option value="40">40 установок</option><option value="44">44 установок</option><option value="48">48 установок</option><option value="52">52 установок</option><option value="56">56 установок</option><option value="64">64 установок</option><option value="72">72 установок</option><option value="80">80 установок</option><option value="88">88 установок</option><option value="96">96 установок</option></select></label>
+          <label class="deployment-squad" for="deployment-count">Количество ПВО<input class="mode" id="deployment-count" type="number" min="0" max="96" step="1" value="16" aria-label="Количество ПВО от 0 до 96"></label>
           <label class="deployment-squad"><input id="balance-air" type="checkbox" checked> Подбирать вражескую авиацию для баланса</label>
           <button class="primary" id="deployment-auto" type="button">Автобаланс и расстановка ПВО</button>
-          <p id="deployment-auto-info"></p>
+          <p id="deployment-auto-info"></p><p id="deployment-balance" aria-live="polite"></p>
           <button class="mode" id="deployment-fill" type="button">Расставить выбранное количество</button>
           <div class="deployment-buttons"><button class="mode" id="deploy-undo" type="button" disabled>↶ Отменить</button><button class="mode" id="sam-clear" type="button">Очистить</button><button class="mode" id="sam-default" type="button">Пример расстановки</button></div>
           <p class="deployment-legend"><span>● Можно поставить</span><span>● Место не подходит</span>Кольца: ракеты — 3 км, зенитные пушки — 2,85 км.</p>
@@ -126,7 +126,7 @@
             <label for="battle-formation">Построение<select id="battle-formation"><option value="pair">Ведомый с игроком</option><option value="pairs">Вся группа по парам</option><option value="independent">Все самостоятельно</option></select></label>
             <label for="battle-spacing">Интервал в паре<select id="battle-spacing"><option value="70">Плотный · 70 м</option><option value="130" selected>Обычный · 130 м</option><option value="220">Свободный · 220 м</option></select></label>
             <label for="battle-role">Приоритет союзников<select id="battle-role"><option value="mixed">Смешанные цели</option><option value="air">Прикрытие от авиации</option><option value="ground">Удары по земле и флоту</option></select></label>
-            <label for="battle-air">Вражеская авиация<select id="battle-air"><option value="low">Мало · 4 / 6 / 8</option><option value="standard" selected>Обычно · 8 / 12 / 16</option><option value="high">Много · 12 / 18 / 24</option><option value="massive">Очень много · 32 / 48 / 64</option><option value="overwhelming">Армада · 48 / 72 / 96</option></select></label>
+            <label for="battle-air">Вражеская авиация<select id="battle-air"><option value="balanced">По общему правилу</option><option value="low">Мало · 4 / 6 / 8</option><option value="standard" selected>Обычно · 8 / 12 / 16</option><option value="high">Много · 12 / 18 / 24</option><option value="massive">Очень много · 32 / 48 / 64</option><option value="overwhelming">Армада · 48 / 72 / 96</option></select></label>
             <label for="battle-sam">Активность ПВО<select id="battle-sam"><option value="low">Редкие пуски</option><option value="standard" selected>Обычные пуски</option><option value="high">Частые пуски</option></select></label>
             <p id="battle-summary"></p><div class="deployment-buttons"><button class="mode" id="battle-calm" type="button">Спокойный бой</button><button class="mode" id="battle-normal" type="button">Обычный</button><button class="mode" id="battle-intense" type="button">Интенсивный</button></div>
           </div>
@@ -1180,7 +1180,7 @@ function createArena(){
     heat:0,jammed:false,muzzleUntil:0,flareFlashUntil:0,hitAt:-10,finished:false,
     playerMissiles:4,nextPlayerMissileAt:0,autoTarget:null,autoFire:false,
     autoFlareAt:0,autoEvadeUntil:0,autoEvadeSide:1,autoRestartAt:Infinity,
-    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[],playerTarget:null,playerTargetUntil:0,lastAttacker:null,lastAttackAt:-Infinity,controlEpoch:0,wrecks:[],needsWingman:false,traffic:createWorldTraffic(),deferredExplosions:[],baseOps:airbases.map((base,i)=>({nextLaunchAt:clock+32+i*14,launched:0}))};
+    airCleared:false,nextResupplyAt:0,autoSite:null,autoSiteAt:0,lastSiteShot:-10,directorImpact:null,fighters:[],playerTarget:null,playerTargetUntil:0,lastAttacker:null,lastAttackAt:-Infinity,controlEpoch:0,wrecks:[],needsWingman:false,traffic:createWorldTraffic(),deferredExplosions:[],baseOps:airbases.map((base,i)=>({nextLaunchAt:clock+airbaseSchedule(battleSettings,squadSize).delay+i*14,launched:0}))};
 }
 
 
@@ -1248,7 +1248,9 @@ function applyBatteryPositions(positions){
 function updateDeploymentStatus(message=''){
  $('deploy-undo').disabled=!deploymentHistory.length;
  const plan=recommendedBattlePlan($('balance-air').checked!==false);
- $('deployment-auto-info').textContent='Авто: '+plan.count+' ПВО · волны '+balanceAirWaves[plan.air].join(' / ')+' · главная защита у авиабазы. Ориентир автобаланса — равные шансы. Итог зависит от состава, тактики и потерь.';
+ $('deployment-auto-info').textContent='По общему правилу: '+plan.count+' ПВО · волны '+plan.waves.join(' / ')+' · главный гарнизон у авиабазы. Количество компенсирует силу оружия и расстановки, это не процент побед.'+(plan.residual>.12?' При выбранных ограничениях доступен только приблизительный паритет.':'');
+ const actual=battlePower(deploymentDraft,draftBattleSettings,draftSquadSize),edge=actual.ratio<.92?'перевес авиагруппы':actual.ratio>1.08?'перевес обороны':'расчётные силы близки';
+ $('deployment-balance').textContent=draftMode==='free'?'Свободный полёт · боевой бюджет не нужен':'Текущий сценарий: '+edge+' · индекс сил '+actual.own+' : '+actual.enemy.toFixed(1)+' (авиация с резервом '+actual.air.toFixed(1)+', ПВО '+actual.defense.toFixed(1)+').'+(plan.overBudget?' Выбранная авиация уже превышает бюджет; уменьши её или включи подбор.':'');
  $('deployment-status').textContent=message||('ПВО: '+deploymentDraft.length+' / '+maxBatteries+' · Истребители: '+draftSquadSize);
  if(lastDefenseAudit&&lastDefenseAudit.key===JSON.stringify(deploymentDraft))$('deployment-auto-info').textContent+=' Текущая сеть: прикрытие '+lastDefenseAudit.covered+'/'+lastDefenseAudit.total+', укрытые рельефом '+lastDefenseAudit.hidden+'.';
  $('squad-size').value=String(draftSquadSize);
@@ -1328,20 +1330,66 @@ function editDeployment(px,py){
  }
  updateDeploymentStatus();drawMap();
 }
-const defenseCountOptions=[0,2,4,6,8,10,12,14,16,17,18,20,24,28,32,40,44,48,52,56,64,72,80,88,96];
+const defenseCountOptions=Array.from({length:maxBatteries+1},(_,i)=>i);
 const balanceAirWaves={low:[4,6,8],standard:[8,12,16],high:[12,18,24],massive:[32,48,64],overwhelming:[48,72,96]};
+const balancePlanCache=new Map(),defenseLayoutCache=new Map(),defenseGeometryCache=new Map(),defenseCandidateCache=new Map();
+function battleWavesFor(settings,n){
+ if(settings.air!=='balanced')return [...(balanceAirWaves[settings.air]??balanceAirWaves.standard)];
+ const ratio={mixed:1.35,air:1.5,ground:1.15}[settings.role]??1.35,plan=settings.airPlan,allocated=plan&&plan.size===n&&plan.role===settings.role&&plan.sam===settings.sam?plan.total:null,total=Math.max(1,allocated??Math.round(n*ratio)),slots=Math.min(3,total);
+ if(slots===1)return [total];
+ const weights=slots===2?[.45,.6]:[.30,.45,.60],sum=weights.reduce((a,b)=>a+b,0),waves=[];let remaining=total;
+ for(let i=0;i<slots-1;i++){const value=clamp(Math.round(total*weights[i]/sum),1,remaining-(slots-i-1));waves.push(value);remaining-=value;}waves.push(remaining);return waves;
+}
+function airbaseSchedule(settings,n){
+ if(settings.air==='balanced')return {delay:clamp(600/n,60,600),interval:clamp(1200/n,10,900),cap:Math.max(1,Math.ceil(n*.55))};
+ return {delay:32,interval:({low:60,standard:50,high:40,massive:32,overwhelming:26}[settings.air]??50),cap:Math.min(({low:12,standard:20,high:28,massive:76,overwhelming:112}[settings.air]??20),Math.max(6,Math.ceil(n*.65)))};
+}
+function samTempoFor(settings,n){
+ const base={low:{cap:6,perTarget:1,local:14},standard:{cap:16,perTarget:1,local:8.25},high:{cap:24,perTarget:1,local:5.5}}[settings.sam]??{cap:16,perTarget:1,local:8.25};
+ return {...base,cap:settings.air==='balanced'?clamp(Math.ceil(base.cap*n/40),2,64):base.cap};
+}
+function defenseGeometry(sites){
+ const key=JSON.stringify(sites);if(defenseGeometryCache.has(key))return defenseGeometryCache.get(key);
+ const links=sites.map((site,i)=>sites.flatMap((other,j)=>i===j||defenseSupport(site,other)?[j]:[]));
+ const quality=sites.map(site=>{const p=defensePositionProfile(site[0],site[1],true);return p?(.65+.35*p.sky/8)*(1+.025*Math.min(4,p.masked)):1;});
+ const geometry={types:sites.map(p=>p[2]==='gun'?'gun':'sam'),quality,links};
+ if(defenseGeometryCache.size>=160)defenseGeometryCache.delete(defenseGeometryCache.keys().next().value);defenseGeometryCache.set(key,geometry);return geometry;
+}
+function defensePower(geometry,settings,n){
+ if(!geometry.types.length)return 0;
+ const tempo=samTempoFor(settings,n),samCount=geometry.types.filter(t=>t==='sam').length;
+ const capacity=Math.min(1,tempo.cap/Math.max(1,samCount*3.5/tempo.local));
+ const gunRate=({low:.12/4,standard:.25/2.8,high:.4/1.9}[settings.sam]??.25/2.8)/(.25/2.8);
+ const weights=geometry.types.map((type,i)=>(type==='gun'?.40*gunRate:.72*8.25/tempo.local*capacity)*geometry.quality[i]*(1+.08*Math.min(2,geometry.links[i].length-1)));
+ const total=weights.reduce((a,b)=>a+b,0),peak=Math.max(...geometry.links.map(ids=>ids.reduce((sum,i)=>sum+weights[i],0)));
+ // The same number of batteries has different power when it forms a mutually covered fortress.
+ return (.65*Math.sqrt(total*peak)+.35*total)*(1+Math.min(1.5,24/Math.pow(Math.max(1,n),2)));
+}
+function battlePower(sites,settings,n){
+ const waves=battleWavesFor(settings,n),base=airbaseSchedule(settings,n),reserves=Math.min(n*.25,Math.max(0,(180-base.delay)/base.interval));
+ const air=.5*(waves.reduce((a,b)=>a+b,0)+reserves),naval=.03*Math.min(n,boatRoutes.length),defense=defensePower(defenseGeometry(sites),settings,n),enemy=air+naval+defense;
+ return {own:n,air,reserves,naval,defense,enemy,ratio:enemy/Math.max(1,n),waves};
+}
+function layoutForBalance(count){
+ if(!defenseLayoutCache.has(count))defenseLayoutCache.set(count,automaticDefenseLayout(count,false));
+ return defenseLayoutCache.get(count);
+}
 function recommendedBattlePlan(adjustAir=false){
- if(draftMode==='free')return {count:0,air:draftBattleSettings.air,chance:null};
- const n=Math.max(1,draftSquadSize),firstLimit=Math.max(4,Math.floor(n*.55)),campaignLimit=Math.max(18,Math.floor(n*2));
- const profiles=Object.entries(balanceAirWaves).filter(([key,waves])=>waves[0]<=firstLimit&&waves.reduce((a,b)=>a+b,0)<=campaignLimit);
- const air=adjustAir?(profiles.at(-1)?.[0]??'low'):draftBattleSettings.air;
- const total=balanceAirWaves[air].reduce((a,b)=>a+b,0),load=total/Math.max(1,n);
- const tempo={low:.8,standard:1,high:1.15}[draftBattleSettings.sam]??1;
- // Calibrated against complete observer campaigns with terrain-aware mutual support.
- // Sparse enemy air leaves more allied aircraft available for ground strikes.
- const desired=clamp((n*.425+Math.max(0,n-total)*.35)*tempo/(load>2?1.35:1),2,maxBatteries);
- const count=defenseCountOptions.filter(v=>v>0).reduce((best,v)=>Math.abs(v-desired)<Math.abs(best-desired)?v:best,4);
- return {count,air,chance:null,firstLimit,campaignLimit};
+ const n=clamp(Number(draftSquadSize)||1,1,128),settings={...draftBattleSettings,air:adjustAir?'balanced':draftBattleSettings.air,...(adjustAir?{airPlan:null}:{})};
+ if(draftMode==='free')return {count:0,air:settings.air,waves:battleWavesFor(settings,n),chance:null};
+ const key=JSON.stringify([n,settings.air,settings.role,settings.sam,settings.airPlan,adjustAir]);if(balancePlanCache.has(key))return balancePlanCache.get(key);
+ const unarmed=battlePower([],settings,n),preferred=unarmed.waves.reduce((a,b)=>a+b,0),radius=Math.max(2,Math.round(preferred*.1));
+ const totals=adjustAir?Array.from({length:Math.max(1,Math.min(n*2,preferred+radius)-Math.max(1,preferred-radius)+1)},(_,i)=>Math.max(1,preferred-radius)+i):[preferred];
+ const choices=totals.map(total=>{const airPlan=settings.air==='balanced'?{size:n,role:settings.role,sam:settings.sam,total}:null,config={...settings,airPlan},power=battlePower([],config,n);return {total,airPlan,power,penalty:adjustAir?.02*Math.abs(total-preferred):0};});
+ let best=null;const tried=new Set();
+ const check=count=>{
+  if(tried.has(count))return;tried.add(count);const sites=layoutForBalance(count);if(sites.length!==count)return;
+  const defense=defensePower(defenseGeometry(sites),settings,n);
+  for(const choice of choices){const enemy=choice.power.enemy+defense,error=Math.abs(enemy-n),score=error+choice.penalty;if(!best||score<best.score-1e-8)best={count,airPlan:choice.airPlan,score,error,power:{...choice.power,defense,enemy,ratio:enemy/n}};}
+ };
+ check(0);if(choices.some(c=>c.power.enemy<n)){for(const count of [1,2,4,6,8,12,16,24,32,48,64,80,96])check(count);const center=best.count;for(let count=Math.max(0,center-5);count<=Math.min(maxBatteries,center+5);count++)check(count);}
+ const result={count:best.count,air:settings.air,airPlan:best.airPlan,waves:best.power.waves,power:best.power,budget:Math.max(0,n-best.power.air-best.power.naval),chance:null,overBudget:!adjustAir&&unarmed.enemy>n*1.08,residual:best.error/n};
+ if(balancePlanCache.size>256)balancePlanCache.clear();balancePlanCache.set(key,result);return result;
 }
 function recommendedDefenseCount(){return recommendedBattlePlan(false).count;}
 function terrainDefenseSight(from,to){
@@ -1354,8 +1402,8 @@ function defenseSupport(a,b){
  const ap=batterySite(a[0],a[1])?.p,bp=batterySite(b[0],b[1])?.p;if(!ap||!bp)return false;
  const visible=terrainDefenseSight(add(ap,[0,12,0]),add(bp,[0,180,0]))&&terrainDefenseSight(add(bp,[0,12,0]),add(ap,[0,180,0]));if(defenseSupportCache.size>24000)defenseSupportCache.clear();defenseSupportCache.set(key,visible);return visible;
 }
-function defensePositionProfile(x,z){
- const site=batterySite(x,z);if(!site)return null;const p=site.p,ground=terrainAt(x,z);if(p[1]-ground>10)return null;
+function defensePositionProfile(x,z,allowPlatform=false){
+ const site=batterySite(x,z);if(!site)return null;const p=site.p,ground=terrainAt(x,z);if(!allowPlatform&&p[1]-ground>10)return null;
  let masked=0,sky=0;for(let i=0;i<8;i++){const a=i*TAU/8,probe=[x+Math.cos(a)*650,0,z+Math.sin(a)*650],h=terrainAt(probe[0],probe[2]);
   if(!terrainDefenseSight(add(p,[0,10,0]),[probe[0],h+32,probe[2]]))masked++;
   if(terrainDefenseSight(add(p,[0,10,0]),[probe[0],Math.max(h+220,p[1]+330),probe[2]]))sky++;
@@ -1367,12 +1415,11 @@ function auditDefenseLayout(sites){
  return {key:JSON.stringify(sites),covered:neighbors.filter(n=>n>0).length,double:neighbors.filter(n=>n>=2).length,hidden,total:sites.length};
 }
 let lastDefenseAudit=null;
-function automaticDefenseLayout(count){
- defenseSupportCache.clear();
- if(!count){lastDefenseAudit=auditDefenseLayout([]);return [];}
+function automaticDefenseLayout(count,audit=true){
+ if(!count){if(audit)lastDefenseAudit=auditDefenseLayout([]);return [];}
  const base=airbases[0],sites=[],baseCount=Math.min(count,Math.max(4,Math.min(20,Math.round(count*.55))));
  const anchors=[[base.x,base.z],...settlements.map(t=>[t.x,t.z]),...islands.filter(i=>i[4]>80).map(i=>[i[0],i[1]])];
- const cache=new Map();const candidates=anchor=>{
+ const cache=defenseCandidateCache;const candidates=anchor=>{
   const key=anchor.join(',');if(cache.has(key))return cache.get(key);const pool=[];
   for(let i=0;i<96;i++){const a=i*2.39996323,r=220+(i%9)*110,x=anchor[0]+Math.cos(a)*r,z=anchor[1]+Math.sin(a)*r,profile=defensePositionProfile(x,z);
    if(profile&&profile.sky>=4)pool.push({x,z,profile});
@@ -1381,7 +1428,7 @@ function automaticDefenseLayout(count){
  const group=(anchor,wanted)=>{
   const pool=candidates(anchor),members=[],probes=Array.from({length:8},(_,i)=>{const a=i*TAU/8,x=anchor[0]+Math.cos(a)*1100,z=anchor[1]+Math.sin(a)*1100;return [x,terrainAt(x,z)+260,z];}),coverage=probes.map(()=>0);
   for(let k=0;k<wanted;k++){
-   const type=sites.length%3===2?'gun':'sam';let best=null,bestScore=-Infinity;
+   const type=count===1||count===2&&sites.length===1||sites.length%3===2?'gun':'sam';let best=null,bestScore=-Infinity;
    for(const c of pool){const position=[c.x,c.z,type];if(sites.some(s=>Math.hypot(s[0]-c.x,s[1]-c.z)<210))continue;
     const links=members.filter(m=>defenseSupport(position,m)).length;if(members.length&&!links)continue;
     // Founding a cell requires a reachable partner, not an isolated concealed pocket.
@@ -1408,7 +1455,7 @@ function automaticDefenseLayout(count){
    }if(found)break;
   }
  }
- lastDefenseAudit=auditDefenseLayout(sites);return sites;
+ if(audit)lastDefenseAudit=auditDefenseLayout(sites);return sites;
 }
 function generateDefenseLayout(count){
  const sites=[];let seed=92741+count*19;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -1435,14 +1482,14 @@ function zoomDeployment(px,py,direction){
  drawMap();
 }
 function normalizeBattleSettings(value){
- const v=value&&typeof value==='object'?value:{};
- return {formation:['pair','pairs','independent'].includes(v.formation)?v.formation:'pair',
- spacing:[70,130,220].includes(Number(v.spacing))?Number(v.spacing):130,
- role:['mixed','air','ground'].includes(v.role)?v.role:'mixed',
- air:['low','standard','high','massive','overwhelming'].includes(v.air)?v.air:'standard',sam:['low','standard','high'].includes(v.sam)?v.sam:'standard'};
+ const v=value&&typeof value==='object'?value:{},out={formation:['pair','pairs','independent'].includes(v.formation)?v.formation:'pair',
+ spacing:[70,130,220].includes(Number(v.spacing))?Number(v.spacing):130,role:['mixed','air','ground'].includes(v.role)?v.role:'mixed',
+ air:['balanced','low','standard','high','massive','overwhelming'].includes(v.air)?v.air:'standard',sam:['low','standard','high'].includes(v.sam)?v.sam:'standard'};
+ const p=v.airPlan;if(out.air==='balanced'&&p&&Number.isInteger(p.size)&&p.size>=1&&p.size<=128&&Number.isInteger(p.total)&&p.total>=1&&p.total<=256&&['mixed','air','ground'].includes(p.role)&&['low','standard','high'].includes(p.sam))out.airPlan={size:p.size,total:p.total,role:p.role,sam:p.sam};return out;
 }
-function applyBattleSettings(){waveSizes.splice(0,waveSizes.length,...({low:[4,6,8],standard:[8,12,16],high:[12,18,24],massive:[32,48,64],overwhelming:[48,72,96]}[battleSettings.air]));}
-function samTempo(){return {low:{cap:6,perTarget:1,local:14},standard:{cap:16,perTarget:1,local:8.25},high:{cap:24,perTarget:1,local:5.5}}[battleSettings.sam];}
+function applyBattleSettings(){waveSizes.splice(0,waveSizes.length,...battleWavesFor(battleSettings,squadSize));}
+function samTempo(){return samTempoFor(battleSettings,squadSize);}
+function friendlyMissileCap(){return battleSettings.air==='balanced'?clamp(Math.ceil(squadSize*.6),3,80):Math.min(24,Math.max(9,Math.ceil(squadSize*.6)));}
 function restoreScenario(){
  try{
   const saved=JSON.parse(window.localStorage?.getItem('lyra-scenario')??'null');
@@ -2558,7 +2605,26 @@ function placeSafeEntry(avoidEnemies=false){
  const entry=chooseSafeEntry(avoidEnemies);pos=entry.p.slice();yaw=entry.yaw;pitch=0;roll=0;
  return entry;
 }
+function balancedSpawnLocations(count,random){
+ if(!count)return [];const pool=[],wanted=Math.max(192,count*24);
+ for(let k=0;k<wanted*5&&pool.length<wanted;k++){
+  const x=mix(world.west+480,world.east-480,random()),z=mix(world.north+480,world.south-480,random()),distance=Math.hypot(x-pos[0],z-pos[2]);
+  if(distance>=enemyStartDistance)pool.push({p:[x,0,z],distance});
+ }
+ if(pool.length<count)return null;pool.sort((a,b)=>a.distance-b.distance);const locations=[];
+ for(let i=0;i<count;i++){
+  let best=null,spacing=-Infinity;
+  for(let k=0;k<12;k++){
+   const index=Math.min(pool.length-1,Math.floor((i+.2+random()*.6)/count*pool.length)),p=pool[index].p;
+   const gap=locations.length?Math.min(...locations.map(q=>Math.hypot(p[0]-q[0],p[2]-q[2]))):Infinity;
+   if(!best||gap>spacing){best=p;spacing=gap;}if(gap>=2900)break;
+  }
+  const p=best.slice();p[1]=Math.max(clearance(p,155),240+random()*455);locations.push(p);
+ }
+ for(let i=locations.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[locations[i],locations[j]]=[locations[j],locations[i]];}return locations;
+}
 function spawnLocations(count,random=Math.random){
+  if(battleSettings.air==='balanced'){const locations=balancedSpawnLocations(count,random);if(locations)return locations;}
   const locations=[];
   for(let i=0;i<count;i++){
     let best=null,bestSpacing=-1;
@@ -2592,7 +2658,7 @@ function launchWave(){
     const entry=add(p,[Math.sin(course)*leg,0,-Math.cos(course)*leg]);
     entry[1]=Math.max(p[1],clearance(entry,120));
     const heading=Math.atan2(entry[0]-p[0],p[2]-entry[2]),cruise=235+arena.wave*10+(i%8)*8;
-    return {p,previous:p,yaw:heading,pitch:0,bank:0,turnRate:0,cruise,defendBase:i%3===0,
+    return {p,previous:p,yaw:heading,pitch:0,bank:0,turnRate:0,cruise,defendBase:battleSettings.air==='balanced'?i%4===3:i%3===0,
       entry,entryUntil:clock+mix(3,6.8,Math.random()),
       v:[Math.sin(heading)*cruise,0,-Math.cos(heading)*cruise],charge:7+arena.wave,
       breakUntil:0,breakSide:side,nextShotAt:clock+3.2+(i%16)*.57,chargeUntil:null,
@@ -3119,7 +3185,7 @@ function stepFighters(dt){
   if(!target||!combatMode()||evading||pullUp||exiting&&!target.missile)continue;
   const direction=scale(jetAxes(fighter.yaw,fighter.pitch,fighter.bank)[2],-1),aim=leadDirection(fighter.p,target.p,target.velocity??[0,0,0],friendlyMissileSpeed);
   const aligned=dot(direction,aim),muzzle=add(fighter.p,scale(direction,10));
-  if(committedShots(target)<targetShotBudget(target)&&range>(target.missile?80:attacking?220:450)&&range<friendlyMissileRange&&aligned>(target.missile?.75:attacking?.88:.94)&&clock>=fighter.nextShotAt&&arena.missiles.filter(m=>!m.hostile).length<Math.min(24,Math.max(9,Math.ceil(squadSize*.6)))){
+  if(committedShots(target)<targetShotBudget(target)&&range>(target.missile?80:attacking?220:450)&&range<friendlyMissileRange&&aligned>(target.missile?.75:attacking?.88:.94)&&clock>=fighter.nextShotAt&&arena.missiles.filter(m=>!m.hostile).length<friendlyMissileCap()){
    const clear=[.2,.4,.6,.8,.94].every(t=>{const p=blend(muzzle,target.p,t);return p[1]>surfaceHeight(p)+3;});
    if(clear){
     launchFriendlyMissile(muzzle,direction,target,fighter.id);
@@ -3156,12 +3222,12 @@ function renderFighters(){
 
 function stepAirbases(){
  if(!combatMode()||arena.finished)return;
- const limit=Math.min({low:12,standard:20,high:28,massive:76,overwhelming:112}[battleSettings.air],Math.max(6,Math.ceil(squadSize*.65)));
+ const schedule=airbaseSchedule(battleSettings,squadSize),limit=schedule.cap;
  for(const base of airbases){
    const state=arena.baseOps[base.id];if(portState[base.assetId]?.hp<=0||portState[base.runwayId]?.hp<=0||clock<state.nextLaunchAt)continue;
    if(arena.drones.filter(d=>d.charge>0).length>=limit){state.nextLaunchAt=clock+3;continue;}
    const p=[base.x-440,base.y+5,base.z],drone={p,previous:p.slice(),v:[35,0,0],yaw:Math.PI/2,pitch:0,bank:0,turnRate:0,cruise:255,charge:8,chargeUntil:null,breakUntil:0,breakSide:1,nextShotAt:clock+14,dodgeStyle:state.launched%3,dodgeAt:clock+12,dodgeUntil:0,dodgeSide:1,entry:[base.x+1700,base.y+400,base.z],entryUntil:clock+20,takeoffAt:clock,baseId:base.id};
-   arena.drones.push(drone);state.launched++;state.nextLaunchAt=clock+({low:60,standard:50,high:40,massive:32,overwhelming:26}[battleSettings.air]);
+   arena.drones.push(drone);state.launched++;state.nextLaunchAt=clock+schedule.interval;
    if(length(sub(pos,p))<6500)setToast(base.name+' · взлёт противника');
  }
 }
@@ -3225,7 +3291,7 @@ function stepDrone(drone,dt,forward){
   if(groundContact){drone.charge=0;addAircraftWreck(drone.p,drone.v,jetAxes(drone.yaw,drone.pitch,drone.bank),true);addSurfaceHit({p:groundContact.point,kind:groundContact.kind},true);return;}
   const muzzle=add(drone.p,scale(nose,10));
   if(!evading&&!forming&&!breaking&&range>droneBreakRange+90&&range<missileFlightLimit&&dot(nose,norm(toPilot))>.92&&
-    clock>=arena.nextLaunchAt&&!hasIncomingMissile(targetFighter)&&arena.missiles.filter(missile=>missile.hostile&&missile.source==='drone').length<({massive:8,overwhelming:12}[battleSettings.air]??3)){
+    clock>=arena.nextLaunchAt&&!hasIncomingMissile(targetFighter)&&arena.missiles.filter(missile=>missile.hostile&&missile.source==='drone').length<(battleSettings.air==='balanced'?Math.max(1,Math.ceil(squadSize*3/40)):({massive:8,overwhelming:12}[battleSettings.air]??3))){
     const launched=launchMissile(muzzle,nose,'drone',targetFighter);
     if(launched){launched.sourceDrone=drone;drone.lastAttackAt=clock;}
   }
@@ -3253,7 +3319,7 @@ function launchMissile(p,forward,source='drone',targetFighter=null){
   const ground=source==='ground';
   arena.missiles.push({p,v:scale(forward,ground?140:320),launchDirection:norm(forward),launchOrigin:p.slice(),life:ground?12:10,nextTrailAt:clock,trail:[],
     hostile:true,source,targetFighter,decoy:null,attempted:new Set()});
-  if(source==='drone')arena.nextLaunchAt=clock+(4.5-arena.wave*.5)*({massive:.55,overwhelming:.40}[battleSettings.air]??1);
+  if(source==='drone')arena.nextLaunchAt=clock+clamp((4.5-arena.wave*.5)*(battleSettings.air==='balanced'?40/squadSize:({massive:.55,overwhelming:.40}[battleSettings.air]??1)),.5,8);
   if(source!=='ground')chime(233);
   return arena.missiles.at(-1);
 }
@@ -4454,12 +4520,12 @@ for(const button of $('touch').querySelectorAll('[data-key]')){
     button.addEventListener(type,event=>touches.delete(event.pointerId));
   }
 }
-$('balance-air').addEventListener('change',()=>{if(deploymentOpen&&!started)updateDeploymentStatus();});
+$('balance-air').addEventListener('change',()=>{if(!deploymentOpen||started)return;if(!$('balance-air').checked&&draftBattleSettings.air==='balanced')draftBattleSettings={...draftBattleSettings,air:'standard'};updateDeploymentStatus();});
 $('deployment-auto').addEventListener('click',()=>{
- if(!deploymentOpen||started)return;const plan=recommendedBattlePlan($('balance-air').checked!==false),count=plan.count;rememberDeployment();draftBattleSettings={...draftBattleSettings,air:plan.air};deploymentDraft=automaticDefenseLayout(count);deploymentSelection=-1;
+ if(!deploymentOpen||started)return;const plan=recommendedBattlePlan($('balance-air').checked!==false),count=plan.count;rememberDeployment();draftBattleSettings={...draftBattleSettings,air:plan.air,airPlan:plan.airPlan};deploymentDraft=automaticDefenseLayout(count);deploymentSelection=-1;
  $('deployment-count').value=String(count);updateDeploymentStatus('Автораспределение: '+deploymentDraft.length+' установок · ракеты и пушки · можно перемещать вручную');drawMap();
 });
-$('deployment-fill').addEventListener('click',()=>{if(!deploymentOpen||started)return;const n=Number($('deployment-count').value);if(!defenseCountOptions.includes(n))return;rememberDeployment();deploymentDraft=generateDefenseLayout(n);deploymentSelection=-1;updateDeploymentStatus();drawMap();});
+$('deployment-fill').addEventListener('click',()=>{if(!deploymentOpen||started)return;const raw=$('deployment-count').value.trim(),n=Number(raw);if(!raw||!Number.isInteger(n)||n<0||n>maxBatteries){updateDeploymentStatus('Введи целое число установок от 0 до '+maxBatteries);return;}rememberDeployment();deploymentDraft=generateDefenseLayout(n);deploymentSelection=-1;updateDeploymentStatus();drawMap();});
 $('deployment-defense').addEventListener('change',()=>{if(!deploymentOpen)return;selectedDefense=$('deployment-defense').value==='gun'?'gun':'sam';setDeploymentTool('place');drawMap();});
 $('scenario').addEventListener('click',openDeployment);
 $('prepare-battle').addEventListener('click',returnToPreparation);
@@ -4483,11 +4549,11 @@ for(const key of ['mode','quality','time'])$('battle-'+key).addEventListener('ch
 });
 for(const key of ['formation','spacing','role','air','sam'])$('battle-'+key).addEventListener('change',()=>{
  if(!deploymentOpen||started)return;
- draftBattleSettings=normalizeBattleSettings({...draftBattleSettings,[key]:$('battle-'+key).value});updateDeploymentStatus();
+ draftBattleSettings=normalizeBattleSettings({...draftBattleSettings,[key]:$('battle-'+key).value});if(key==='air')$('balance-air').checked=draftBattleSettings.air==='balanced';updateDeploymentStatus();
 });
 for(const [id,tempo] of [['calm','low'],['normal','standard'],['intense','high']])$('battle-'+id).addEventListener('click',()=>{
  if(!deploymentOpen||started)return;
- draftBattleSettings={...draftBattleSettings,air:tempo,sam:tempo};updateDeploymentStatus();
+ draftBattleSettings={...draftBattleSettings,air:tempo,sam:tempo};$('balance-air').checked=false;updateDeploymentStatus();
 });
 $('start').addEventListener('click',start);
 $('time').addEventListener('click',()=>{if(!started)advanceTime();});
